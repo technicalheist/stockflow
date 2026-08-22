@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Select, Table, Td } from "@stockflow/ui";
 import { EMAIL_FEATURE_KEYS, FEATURE_KEYS } from "@stockflow/shared";
 import { useApiMutation, useApiQuery, useInvalidate } from "../lib/query";
+import { useAuth } from "../lib/auth";
 import { formatPaise } from "../lib/utils";
 import { ApiError, api } from "../lib/api";
 import { Tabs } from "../components/common";
@@ -484,10 +485,15 @@ const EXPORT_SCOPES = [
 ];
 
 function ExportPanel() {
+  const { user } = useAuth();
   const [scope, setScope] = useState("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const canExport = (user?.role?.permissions ?? []).some(
+    (p: { permission: string }) => p.permission === "data:export"
+  );
 
   async function download() {
     setBusy(true);
@@ -528,6 +534,12 @@ function ExportPanel() {
       {notice && (
         <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status">{notice}</p>
       )}
+      {!canExport && (
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700" role="alert">
+          Your role does not have permission to export business data. Ask an administrator to grant the
+          "Export business data" permission.
+        </p>
+      )}
       <div className="space-y-2">
         {EXPORT_SCOPES.map((s) => (
           <label key={s.key} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 hover:bg-slate-50">
@@ -544,7 +556,7 @@ function ExportPanel() {
         ))}
       </div>
       <div className="mt-5 flex justify-end">
-        <Button onClick={() => void download()} loading={busy}>
+        <Button onClick={() => void download()} loading={busy} disabled={!canExport}>
           Download export
         </Button>
       </div>

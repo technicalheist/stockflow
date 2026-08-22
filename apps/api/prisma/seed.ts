@@ -44,6 +44,22 @@ async function main() {
         }
       });
       console.log(`  + role ${role.name}`);
+    } else {
+      // Sync: keep system role permissions in line with the built-in definitions
+      // (covers permissions added after the role was first seeded, e.g. data:export).
+      const expected = ROLE_PERMISSIONS[role.key];
+      const stored = await prisma.rolePermission.findMany({
+        where: { roleId: existing.id },
+        select: { permission: true }
+      });
+      const storedSet = new Set(stored.map((p) => p.permission));
+      const missing = expected.filter((p) => !storedSet.has(p));
+      if (missing.length > 0) {
+        await prisma.rolePermission.createMany({
+          data: missing.map((p) => ({ roleId: existing.id, permission: p }))
+        });
+        console.log(`  ~ synced role ${role.name}: +${missing.join(", ")}`);
+      }
     }
   }
 
