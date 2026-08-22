@@ -30,8 +30,9 @@ export function IconDashboard(props: IconProps) {
 export function IconSale(props: IconProps) {
   return (
     <svg {...base(props)}>
-      <path d="M6 7h12l-1.5 12h-9L6 7z" />
-      <path d="M9 7a3 3 0 0 1 6 0" />
+      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+      <path d="M3 6h18" />
+      <path d="M16 10a4 4 0 0 1-8 0" />
     </svg>
   );
 }
@@ -292,6 +293,54 @@ export function IconWarehouse(props: IconProps) {
       <path d="M22 8.5L12 3 2 8.5V21h20V8.5z" />
       <path d="M2 8.5L12 14l10-5.5" />
       <path d="M9 21v-6h6v6" />
+    </svg>
+  );
+}
+export function IconTags(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M20.6 13.4L13 21a2 2 0 0 1-2.8 0L3 13.8V3h10.8l6.8 6.8a2 2 0 0 1 0 2.8z" />
+      <circle cx="8" cy="8" r="1.4" />
+    </svg>
+  );
+}
+
+export function IconShield(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="M9 12l2 2 4-4" />
+    </svg>
+  );
+}
+
+export function IconPackageIn(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
+      <path d="M3 8l9 5 9-5" />
+      <path d="M12 13v8" />
+      <path d="M8 12h8" />
+    </svg>
+  );
+}
+
+export function IconPackageOut(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
+      <path d="M3 8l9 5 9-5" />
+      <path d="M12 13v8" />
+      <path d="M8 12h.01M16 12h.01" />
+    </svg>
+  );
+}
+
+export function IconReturnDown(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M15 14l5 5-5 5" />
+      <path d="M20 19H10a6 6 0 0 1-6-6V4" />
     </svg>
   );
 }

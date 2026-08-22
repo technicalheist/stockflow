@@ -14,12 +14,20 @@ import {
   IconDashboard,
   IconLogout,
   IconMenu,
+  IconPackageIn,
+  IconPackageOut,
   IconPurchase,
+  IconReceipt,
   IconReports,
+  IconReturn,
+  IconReturnDown,
   IconSale,
   IconSettings,
+  IconShield,
   IconSuppliers,
+  IconTags,
   IconUsers,
+  IconWarehouse,
   IconX
 } from "./Icons";
 import { StatusBadge } from "./common";
@@ -42,23 +50,23 @@ const NAV: NavSection[] = [
     title: "Sales",
     items: [
       { label: "New Sale", to: "/sales/new", icon: IconSale },
-      { label: "Invoices", to: "/invoices", icon: IconSale },
-      { label: "Sales Returns", to: "/returns/sales", icon: IconSale }
+      { label: "Invoices", to: "/invoices", icon: IconReceipt },
+      { label: "Sales Returns", to: "/returns/sales", icon: IconReturn }
     ]
   },
   {
     title: "Purchases",
     items: [
       { label: "New Purchase", to: "/purchases/new", icon: IconPurchase },
-      { label: "Purchases", to: "/purchases", icon: IconPurchase },
-      { label: "Purchase Returns", to: "/returns/purchases", icon: IconPurchase }
+      { label: "Purchases", to: "/purchases", icon: IconPackageIn },
+      { label: "Purchase Returns", to: "/returns/purchases", icon: IconReturnDown }
     ]
   },
   {
     title: "Inventory",
     items: [
       { label: "Products", to: "/products", icon: IconBox },
-      { label: "Stock", to: "/inventory", icon: IconBox },
+      { label: "Stock", to: "/inventory", icon: IconWarehouse },
       { label: "Stock Movements", to: "/inventory/movements", icon: IconClipboard },
       { label: "Transfers", to: "/inventory/transfers", icon: IconArrowLeftRight }
     ]
@@ -66,8 +74,8 @@ const NAV: NavSection[] = [
   { items: [{ label: "Customers", to: "/customers", icon: IconCustomers }] },
   { items: [{ label: "Suppliers", to: "/suppliers", icon: IconSuppliers }] },
   { items: [{ label: "Reports", to: "/reports", icon: IconReports }] },
-  { items: [{ label: "Master Data", to: "/settings/master-data", icon: IconClipboard }] },
-  { items: [{ label: "Audit", to: "/audit", icon: IconClipboard }] },
+  { items: [{ label: "Master Data", to: "/settings/master-data", icon: IconTags }] },
+  { items: [{ label: "Audit", to: "/audit", icon: IconShield }] },
   { items: [{ label: "Users", to: "/users", icon: IconUsers }] },
   { items: [{ label: "Settings", to: "/settings", icon: IconSettings }] }
 ];
