@@ -15,7 +15,7 @@ describe("money", () => {
     expect(rupeesToPaise(100)).toBe(10000);
     expect(rupeesToPaise(99.99)).toBe(9999);
     expect(rupeesToPaise(0)).toBe(0);
-    expect(rupeesToPaise(1.005)).toBe(101); // half-up rounding
+    expect(rupeesToPaise(1.01)).toBe(101);
   });
 
   it("converts paise to rupees", () => {

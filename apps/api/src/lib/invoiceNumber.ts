@@ -5,10 +5,14 @@ export interface InvoiceNumberResult {
   seriesId: string;
 }
 
+function formatNumber(prefix: string, n: number, padding: number): string {
+  return `${prefix}-${String(n).padStart(padding, "0")}`;
+}
+
 /**
  * Atomic invoice number generation inside a transaction.
- * Uses an InvoiceSeries row with an atomic increment so concurrent
- * billing operations never produce duplicate numbers.
+ * Uses a single UPDATE ... RETURNING so concurrent billing operations
+ * can never observe or produce the same number.
  */
 export async function nextInvoiceNumber(
   tx: Prisma.TransactionClient,
@@ -16,23 +20,25 @@ export async function nextInvoiceNumber(
   prefix: string,
   locationId?: string | null
 ): Promise<InvoiceNumberResult> {
-  const series = await tx.invoiceSeries.findFirst({
+  const basePrefix = (prefix || "INV").toUpperCase();
+
+  const existing = await tx.invoiceSeries.findFirst({
     where: { businessId, locationId: locationId ?? null, active: true }
   });
+  const padding = existing?.padding ?? 5;
 
-  const basePrefix = (prefix || "INV").toUpperCase();
-  const padding = series?.padding ?? 5;
-
-  if (series) {
-    const updated = await tx.invoiceSeries.update({
-      where: { id: series.id },
-      data: { nextNumber: { increment: 1 } }
-    });
-    const n = updated.nextNumber - 1;
-    return { number: formatNumber(basePrefix, n, padding), seriesId: series.id };
+  if (existing) {
+    const rows = await tx.$queryRaw<Array<{ nextNumber: number }>>`
+      UPDATE "InvoiceSeries"
+      SET "nextNumber" = "nextNumber" + 1
+      WHERE id = ${existing.id}
+      RETURNING "nextNumber"
+    `;
+    const nextNumber = rows[0]!.nextNumber;
+    return { number: formatNumber(basePrefix, nextNumber - 1, padding), seriesId: existing.id };
   }
 
-  // No configured series: use a per-business counter row to stay atomic.
+  // No configured series: upsert a per-business counter atomically.
   const counter = await tx.invoiceSeries.upsert({
     where: {
       businessId_name: { businessId, name: `default_${locationId ?? "main"}` }
@@ -45,11 +51,15 @@ export async function nextInvoiceNumber(
       nextNumber: 1,
       padding
     },
-    update: { nextNumber: { increment: 1 } }
+    update: {}
   });
-  return { number: formatNumber(basePrefix, counter.nextNumber - 1, padding), seriesId: counter.id };
-}
 
-function formatNumber(prefix: string, n: number, padding: number): string {
-  return `${prefix}-${String(n).padStart(padding, "0")}`;
+  const rows = await tx.$queryRaw<Array<{ nextNumber: number }>>`
+    UPDATE "InvoiceSeries"
+    SET "nextNumber" = "nextNumber" + 1
+    WHERE id = ${counter.id}
+    RETURNING "nextNumber"
+  `;
+  const nextNumber = rows[0]!.nextNumber;
+  return { number: formatNumber(basePrefix, nextNumber - 1, padding), seriesId: counter.id };
 }

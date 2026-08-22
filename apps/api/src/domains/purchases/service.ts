@@ -32,7 +32,8 @@ export interface PurchaseCreateInput {
 export async function completePurchase(input: PurchaseCreateInput) {
   if (input.idempotencyKey) {
     const existing = await prisma.purchase.findUnique({
-      where: { idempotencyKey: input.idempotencyKey }
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { lines: { include: { product: true } }, payments: true, supplier: true }
     });
     if (existing) return existing;
   }

@@ -281,7 +281,8 @@ reportsRouter.get("/inventory/stock", async (req, res, next) => {
     const q = rangeQuery.parse(req.query);
     const where: Record<string, unknown> = {
       businessId: requireBusinessId(req.auth),
-      ...(q.categoryId ? { categoryId: q.categoryId } : {})
+      ...(q.categoryId ? { categoryId: q.categoryId } : {}),
+      ...(q.productId ? { id: q.productId } : {})
     };
 
     const products = await prisma.product.findMany({
@@ -385,7 +386,7 @@ reportsRouter.get("/business/profit", async (req, res, next) => {
     ]);
 
     const costOfGoods = salesLines.reduce(
-      (s, l) => s + l.quantity * l.product.purchasePrice,
+      (s, l) => s + Math.round((l.quantity * l.product.purchasePrice) / 10000),
       0
     );
     const revenue = (salesAgg._sum.totalPaise ?? 0) - (salesAgg._sum.taxPaise ?? 0);

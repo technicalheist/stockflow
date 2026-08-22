@@ -43,7 +43,7 @@ export async function createSalesReturn(input: {
             `Cannot return ${item.quantity} of line; only ${eligible} eligible`
           );
         }
-        const unitRefund = Math.round(line.lineTotalPaise / line.quantity) * item.quantity;
+        const unitRefund = Math.round((line.lineTotalPaise * item.quantity) / line.quantity);
         refundPaise += unitRefund;
         returnLines.push({
           saleLineId: line.id,
@@ -165,7 +165,7 @@ export async function createPurchaseReturn(input: {
             `Cannot return ${item.quantity} of line; only ${eligible} eligible`
           );
         }
-        const unitCredit = Math.round(line.lineTotalPaise / line.quantity) * item.quantity;
+        const unitCredit = Math.round((line.lineTotalPaise * item.quantity) / line.quantity);
         creditPaise += unitCredit;
         returnLines.push({
           purchaseLineId: line.id,

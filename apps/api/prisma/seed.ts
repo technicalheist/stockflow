@@ -259,8 +259,9 @@ async function main() {
       const soldProduct = demoProducts[day % demoProducts.length]!;
       const qty = 2 * 10000;
       const unitPrice = soldProduct.sellingPrice;
-      const tax = Math.round((unitPrice * qty * soldProduct.taxRate!.rate) / (100 + soldProduct.taxRate!.rate));
-      const total = unitPrice * qty;
+      const lineQtyDecimal = 2;
+      const tax = Math.round((unitPrice * lineQtyDecimal * soldProduct.taxRate!.rate) / (100 + soldProduct.taxRate!.rate));
+      const total = unitPrice * lineQtyDecimal;
       const sale = await prisma.sale.create({
         data: {
           businessId: business.id,
@@ -298,7 +299,6 @@ async function main() {
           issuedAt: new Date(Date.now() - 86400000 * day)
         }
       });
-      await prisma.sale.update({ where: { id: sale.id }, data: { invoiceId: invoice.id } });
       await prisma.payment.create({
         data: {
           businessId: business.id,
@@ -313,9 +313,10 @@ async function main() {
       const before = (await prisma.inventoryBalance.findUnique({
         where: { productId_locationId: { productId: soldProduct.id, locationId: location.id } }
       }))?.quantity ?? 0;
-      await prisma.inventoryBalance.update({
+      await prisma.inventoryBalance.upsert({
         where: { productId_locationId: { productId: soldProduct.id, locationId: location.id } },
-        data: { quantity: before - qty }
+        create: { productId: soldProduct.id, locationId: location.id, quantity: Math.max(0, before - qty) },
+        update: { quantity: Math.max(0, before - qty) }
       });
       await prisma.inventoryMovement.create({
         data: {

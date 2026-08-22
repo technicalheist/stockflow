@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { QUANTITY_SCALE } from "@stockflow/shared";
 
 export interface TaxLineInput {
-  quantity: number; // micro-units
+  quantity: number; // micro-units (QUANTITY_SCALE = 10000)
   unitPricePaise: number; // agreed price per unit (before tax)
   discountPaise: number; // line-level discount in paise
   taxRatePercent: number; // effective tax rate (e.g. 18)
@@ -16,8 +17,6 @@ export interface TaxResult {
   lineTotalPaise: number;
 }
 
-const SCALE = 100;
-
 function roundPaise(value: number): number {
   return Math.round(value);
 }
@@ -25,12 +24,13 @@ function roundPaise(value: number): number {
 /**
  * GST calculation service — the single source of truth for tax math.
  *
+ * Quantities are fixed-precision micro-units (1 unit = 10000); prices are
+ * integer paise. Money is never floating point.
+ *
  * Modes:
  *  - exclusive: unitPricePaise is before tax; tax is added on top.
  *  - inclusive: unitPricePaise includes tax; the tax component is derived
  *    via the formula price * rate / (100 + rate).
- *
- * Tax is split into CGST/SGST halves (or IGST when type is "igst").
  */
 export class TaxService {
   constructor(private readonly priceMode: "inclusive" | "exclusive" = "inclusive") {}
@@ -41,7 +41,7 @@ export class TaxService {
     if (unitPricePaise < 0) throw new Error("Price cannot be negative");
     if (taxRatePercent < 0) throw new Error("Tax rate cannot be negative");
 
-    const gross = quantity * unitPricePaise;
+    const gross = roundPaise((quantity * unitPricePaise) / QUANTITY_SCALE);
     const taxable = Math.max(0, gross - discountPaise);
 
     let taxPaise: number;
@@ -77,7 +77,13 @@ export class TaxService {
     return { cgstPaise: totalTaxPaise - half, sgstPaise: half, igstPaise: 0 };
   }
 
-  /** Document-level totals from line results. */
+  /**
+   * Document-level totals from line results.
+   *
+   * Line totals already include tax (inclusive) or carry it on top
+   * (exclusive), so the document total is the discounted line total plus
+   * any additional charges — tax is never added a second time.
+   */
   summarize(
     lines: TaxResult[],
     documentDiscountPaise: number,
@@ -93,7 +99,7 @@ export class TaxService {
     return {
       subtotalPaise: subtotal,
       taxPaise: tax,
-      totalPaise: afterDiscount + tax + additionalChargesPaise
+      totalPaise: afterDiscount + additionalChargesPaise
     };
   }
 }
