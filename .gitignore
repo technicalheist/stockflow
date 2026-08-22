@@ -35,3 +35,5 @@ test-results/
 # Temp directories (created by tooling during development)
 tmp/
 .tmp/
+# Playwright MCP artifacts
+.playwright-mcp/
