@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { requireAuth, requireFeature, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 import { stockStatus } from "../inventory/service.js";
 
 export const reportsRouter: Router = Router();
-reportsRouter.use(requireAuth, requirePermission("reports:view"));
+reportsRouter.use(requireAuth, requireFeature("reports"), requirePermission("reports:view"));
 
 const rangeQuery = z.object({
   from: z.coerce.date().optional(),

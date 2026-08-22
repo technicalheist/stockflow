@@ -54,6 +54,8 @@ model Business {
   fileAssets     FileAsset[]
   stockAdjustments StockAdjustment[]
   stockTransfers   StockTransfer[]
+  featureFlags     FeatureFlag[]
+  emailSettings    EmailNotificationSetting[]
 }
 
 model User {
@@ -82,6 +84,7 @@ model User {
   purchasePayments  PurchasePayment[]
   salesReturns      SalesReturn[]
   purchaseReturns   PurchaseReturn[]
+  notes             Note[]
 }
 
 model Role {
@@ -808,4 +811,55 @@ model FileAsset {
   createdAt  DateTime @default(now()) @db.Timestamptz
 
   business Business @relation(fields: [businessId], references: [id])
+}
+// ---------------------------------------------------------------------------
+// Platform features
+// ---------------------------------------------------------------------------
+
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt @db.Timestamptz
+}
+
+model FeatureFlag {
+  id         String   @id @default(cuid())
+  businessId String
+  key        String
+  enabled    Boolean  @default(true)
+  updatedAt  DateTime @updatedAt @db.Timestamptz
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, key])
+}
+
+model EmailNotificationSetting {
+  id         String   @id @default(cuid())
+  businessId String
+  feature    String
+  enabled    Boolean  @default(false)
+  email      String?
+  updatedAt  DateTime @updatedAt @db.Timestamptz
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, feature])
+}
+
+model Note {
+  id         String   @id @default(cuid())
+  userId     String
+  businessId String?
+  title      String
+  content    String
+  pinned     Boolean  @default(false)
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  updatedAt  DateTime @updatedAt @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([businessId])
 }

@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { requireAuth, requireFeature, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 import { addPaymentToPurchase, cancelPurchase, completePurchase } from "./service.js";
 
 export const purchasesRouter: Router = Router();
 purchasesRouter.use(requireAuth);
+purchasesRouter.use(requireFeature("purchases"));
 
 const idParam = z.object({ id: z.string().min(1) });
 

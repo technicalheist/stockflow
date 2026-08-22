@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { requireAuth, requireFeature, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 import { stockStatus } from "./service.js";
 import { adjustStock, cancelTransfer, dispatchTransfer, receiveTransfer, recordOpeningStock } from "./service.js";
 
 export const inventoryRouter: Router = Router();
 inventoryRouter.use(requireAuth);
+inventoryRouter.use(requireFeature("inventory"));
 
 const idParam = z.object({ id: z.string().min(1) });
 

@@ -1,13 +1,15 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { requireAuth, requireFeature, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 import { writeAudit } from "../../lib/audit.js";
 import { appendCustomerLedger, appendSupplierLedger } from "../../lib/ledger.js";
 import { NotFoundError } from "../../lib/errors.js";
 
 export const contactsRouter: Router = Router();
 contactsRouter.use(requireAuth);
+contactsRouter.use("/customers", requireFeature("customers"));
+contactsRouter.use("/suppliers", requireFeature("suppliers"));
 
 const idParam = z.object({ id: z.string().min(1) });
 

@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma.js";
 import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 import { writeAudit } from "../../lib/audit.js";
 import { NotFoundError, ValidationError } from "../../lib/errors.js";
+import { SYSTEM_SETTING_KEYS } from "@stockflow/shared";
 import { settingsForBusiness, updateBusinessSettings } from "../settings/service.js";
 
 export const businessRouter: Router = Router();
@@ -286,6 +287,224 @@ businessRouter.patch("/invoice-series/:id", requirePermission("business:settings
       }
     });
     res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+// ---------------------------------------------------------------------------
+// Feature flags
+// ---------------------------------------------------------------------------
+
+const featureParams = z.object({ key: z.string().min(1) });
+
+businessRouter.get("/features", requirePermission("business:settings"), async (req, res, next) => {
+  try {
+    const businessId = requireBusinessId(req.auth);
+    const flags = await prisma.featureFlag.findMany({ where: { businessId } });
+    res.json({ data: flags });
+  } catch (err) {
+    next(err);
+  }
+});
+
+businessRouter.patch("/features/:key", requirePermission("business:settings"), async (req, res, next) => {
+  try {
+    const { key } = featureParams.parse(req.params);
+    const input = z.object({ enabled: z.boolean() }).parse(req.body);
+    const businessId = requireBusinessId(req.auth);
+    const flag = await prisma.featureFlag.upsert({
+      where: { businessId_key: { businessId, key } },
+      create: { businessId, key, enabled: input.enabled },
+      update: { enabled: input.enabled }
+    });
+    await writeAudit({
+      businessId,
+      userId: req.auth!.userId,
+      action: "update",
+      entityType: "feature_flag",
+      entityId: key,
+      entityLabel: `Feature ${key}`,
+      after: { enabled: input.enabled }
+    });
+    res.json({ data: flag });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// System settings (global, e.g. public registration)
+// ---------------------------------------------------------------------------
+
+businessRouter.get("/system-settings", requirePermission("business:settings"), async (req, res, next) => {
+  try {
+    const registration = await prisma.systemSetting.findUnique({
+      where: { key: SYSTEM_SETTING_KEYS.PUBLIC_REGISTRATION }
+    });
+    res.json({
+      data: {
+        publicRegistration: registration?.value !== "false"
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+businessRouter.patch("/system-settings", requirePermission("business:settings"), async (req, res, next) => {
+  try {
+    const input = z
+      .object({ publicRegistration: z.boolean().optional() })
+      .parse(req.body);
+    if (input.publicRegistration !== undefined) {
+      await prisma.systemSetting.upsert({
+        where: { key: SYSTEM_SETTING_KEYS.PUBLIC_REGISTRATION },
+        create: { key: SYSTEM_SETTING_KEYS.PUBLIC_REGISTRATION, value: String(input.publicRegistration) },
+        update: { value: String(input.publicRegistration) }
+      });
+      await writeAudit({
+        businessId: requireBusinessId(req.auth),
+        userId: req.auth!.userId,
+        action: "update",
+        entityType: "system_setting",
+        entityId: SYSTEM_SETTING_KEYS.PUBLIC_REGISTRATION,
+        entityLabel: "Public registration",
+        after: { publicRegistration: input.publicRegistration }
+      });
+    }
+    res.json({ data: { ok: true } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Email notification settings
+// ---------------------------------------------------------------------------
+
+const emailFeatureParams = z.object({ feature: z.string().min(1) });
+
+businessRouter.get("/email-notifications", requirePermission("business:settings"), async (req, res, next) => {
+  try {
+    const settings = await prisma.emailNotificationSetting.findMany({
+      where: { businessId: requireBusinessId(req.auth) }
+    });
+    res.json({ data: settings });
+  } catch (err) {
+    next(err);
+  }
+});
+
+businessRouter.patch("/email-notifications/:feature", requirePermission("business:settings"), async (req, res, next) => {
+  try {
+    const { feature } = emailFeatureParams.parse(req.params);
+    const input = z
+      .object({
+        enabled: z.boolean().optional(),
+        email: z.string().trim().email().optional().or(z.literal(""))
+      })
+      .parse(req.body);
+    const businessId = requireBusinessId(req.auth);
+    const setting = await prisma.emailNotificationSetting.upsert({
+      where: { businessId_feature: { businessId, feature } },
+      create: {
+        businessId,
+        feature,
+        enabled: input.enabled ?? false,
+        email: input.email || null
+      },
+      update: {
+        enabled: input.enabled ?? undefined,
+        email: input.email !== undefined ? input.email || null : undefined
+      }
+    });
+    res.json({ data: setting });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Data export (permission: data:export; sections filtered by the caller's
+// view permissions so lower roles cannot export admin-level data)
+// ---------------------------------------------------------------------------
+
+businessRouter.get("/export", requirePermission("data:export"), async (req, res, next) => {
+  try {
+    const scope = typeof req.query.scope === "string" && req.query.scope.length > 0 ? req.query.scope : "all";
+    const businessId = requireBusinessId(req.auth);
+    const perms = req.auth!.permissions;
+    const bundle: Record<string, unknown> = {
+      exportedAt: new Date().toISOString(),
+      businessId,
+      scope
+    };
+
+    const want = (key: string) => scope === "all" || scope === key;
+
+    if (want("catalog") && perms.includes("products:view")) {
+      const [products, categories, brands, units, taxRates] = await Promise.all([
+        prisma.product.findMany({ where: { businessId }, include: { balances: true } }),
+        prisma.category.findMany({ where: { businessId } }),
+        prisma.brand.findMany({ where: { businessId } }),
+        prisma.unit.findMany({ where: { businessId } }),
+        prisma.taxRate.findMany({ where: { businessId } })
+      ]);
+      bundle.catalog = { products, categories, brands, units, taxRates };
+    }
+
+    if (want("contacts")) {
+      if (perms.includes("customers:view")) {
+        const customers = await prisma.customer.findMany({
+          where: { businessId },
+          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1000 } }
+        });
+        bundle.customers = customers;
+      }
+      if (perms.includes("suppliers:view")) {
+        const suppliers = await prisma.supplier.findMany({
+          where: { businessId },
+          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1000 } }
+        });
+        bundle.suppliers = suppliers;
+      }
+    }
+
+    if (want("sales") && perms.includes("sales:view")) {
+      const sales = await prisma.sale.findMany({
+        where: { businessId },
+        include: { invoice: true, payments: true, lines: true }
+      });
+      bundle.sales = sales;
+    }
+
+    if (want("purchases") && perms.includes("purchases:view")) {
+      const purchases = await prisma.purchase.findMany({
+        where: { businessId },
+        include: { payments: true, lines: true }
+      });
+      bundle.purchases = purchases;
+    }
+
+    if (want("inventory") && perms.includes("inventory:view")) {
+      const [balances, movements] = await Promise.all([
+        prisma.inventoryBalance.findMany({
+          where: { product: { businessId } }
+        }),
+        prisma.inventoryMovement.findMany({
+          where: { product: { businessId } },
+          orderBy: { createdAt: "asc" }
+        })
+      ]);
+      bundle.inventory = { balances, movements };
+    }
+
+    res.setHeader("Content-Type", "application/json");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="stockflow-export-${new Date().toISOString().slice(0, 10)}.json"`
+    );
+    res.json({ data: bundle });
   } catch (err) {
     next(err);
   }

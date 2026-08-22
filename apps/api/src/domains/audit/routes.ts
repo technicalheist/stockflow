@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { requireAuth, requireFeature, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 
 export const auditRouter: Router = Router();
-auditRouter.use(requireAuth, requirePermission("audit:view"));
+auditRouter.use(requireAuth, requireFeature("audit"), requirePermission("audit:view"));
 
 const query = z.object({
   from: z.coerce.date().optional(),

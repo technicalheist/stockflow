@@ -70,3 +70,41 @@ export const DEFAULT_GST_RATES = [0, 5, 12, 18, 28] as const;
 
 /** Monetary constants */
 export const ZERO_PAISE = 0;
+/** Business feature flag keys (Settings > Features). */
+export const FEATURE_KEYS = [
+  "products",
+  "sales",
+  "purchases",
+  "returns",
+  "inventory",
+  "customers",
+  "suppliers",
+  "reports",
+  "users",
+  "roles",
+  "audit",
+  "master_data",
+  "notifications",
+  "exports",
+  "email_notifications"
+] as const;
+export type FeatureKey = (typeof FEATURE_KEYS)[number];
+
+/** Email notification feature keys (Settings > Email notifications). */
+export const EMAIL_FEATURE_KEYS = [
+  "low_stock",
+  "out_of_stock",
+  "customer_due",
+  "supplier_due",
+  "overdue_payment",
+  "sale_completed",
+  "purchase_received",
+  "stock_adjustment",
+  "invoice_cancellation"
+] as const;
+export type EmailFeatureKey = (typeof EMAIL_FEATURE_KEYS)[number];
+
+/** Global system settings (SystemSetting table). */
+export const SYSTEM_SETTING_KEYS = {
+  PUBLIC_REGISTRATION: "public_registration"
+} as const;

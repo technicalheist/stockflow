@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../lib/errors.js";
 import { settingsForBusiness } from "../settings/service.js";
 import { generateStockAlerts } from "../notifications/service.js";
+import { queueFeatureEmail } from "../../lib/email.js";
 
 export interface StockAdjustmentInput {
   businessId: string;
@@ -128,6 +129,13 @@ export async function adjustStock(input: StockAdjustmentInput) {
         }
       ]
     });
+
+    queueFeatureEmail(
+      input.businessId,
+      "stock_adjustment",
+      `Stock ${input.type}`,
+      `${product.name}: ${input.direction === "in" ? "+" : "-"}${input.quantity} (${input.reason})`
+    );
 
     return { ok: true };
   });

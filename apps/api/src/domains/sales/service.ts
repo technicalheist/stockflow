@@ -13,6 +13,7 @@ import {
 } from "../../lib/errors.js";
 import { notify } from "../notifications/service.js";
 import { settingsForBusiness } from "../settings/service.js";
+import { queueFeatureEmail } from "../../lib/email.js";
 
 export interface SaleCreateInput {
   businessId: string;
@@ -241,6 +242,13 @@ export async function completeSale(input: SaleCreateInput) {
     { isolationLevel: "Serializable", maxWait: 5000, timeout: 20000 }
   );
 
+  queueFeatureEmail(
+    input.businessId,
+    "sale_completed",
+    `Sale completed - ${sale.invoiceNumber}`,
+    `Invoice ${sale.invoiceNumber} for ₹${(summary.totalPaise / 100).toFixed(2)} was completed.`
+  );
+
   return prisma.sale.findUnique({
     where: { id: sale.sale.id },
     include: {
@@ -374,6 +382,13 @@ export async function cancelSale(saleId: string, businessId: string, reason: str
           }
         ]
       });
+
+      queueFeatureEmail(
+        businessId,
+        "invoice_cancellation",
+        `Sale cancelled - ${sale.invoice?.number ?? sale.id}`,
+        `${sale.invoice?.number ?? sale.id} was cancelled. Reason: ${reason}`
+      );
 
       return { cancelled: true, saleId: sale.id };
     },

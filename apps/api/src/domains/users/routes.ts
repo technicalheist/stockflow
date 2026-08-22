@@ -2,13 +2,15 @@ import { Router } from "express";
 import { z } from "zod";
 import { ALL_PERMISSIONS, ROLES, ROLE_PERMISSIONS } from "@stockflow/shared";
 import { prisma } from "../../lib/prisma.js";
-import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { requireAuth, requireFeature, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 import { hashPassword } from "../../lib/auth.js";
 import { writeAudit } from "../../lib/audit.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../lib/errors.js";
 
 export const usersRouter: Router = Router();
 usersRouter.use(requireAuth);
+usersRouter.use(requireFeature("users"));
+usersRouter.use("/roles", requireFeature("roles"));
 
 // ---------------------------------------------------------------------------
 // Roles

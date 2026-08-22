@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { requireAuth, requireFeature, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 import { visibleTo } from "./service.js";
 
 export const notificationsRouter: Router = Router();
-notificationsRouter.use(requireAuth, requirePermission("notifications:view"));
+notificationsRouter.use(requireAuth, requireFeature("notifications"), requirePermission("notifications:view"));
 
 notificationsRouter.get("/", async (req, res, next) => {
   try {

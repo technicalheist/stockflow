@@ -71,3 +71,29 @@ export function requirePermission(...permissions: string[]) {
     next();
   };
 }
+/**
+ * Feature flag guard: rejects requests when the business has disabled the
+ * given feature. Missing flags default to enabled.
+ */
+export function requireFeature(key: string) {
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const auth = req.auth;
+      if (!auth) {
+        next(new UnauthorizedError());
+        return;
+      }
+      const businessId = requireBusinessId(auth);
+      const flag = await prisma.featureFlag.findUnique({
+        where: { businessId_key: { businessId, key } }
+      });
+      if (flag && !flag.enabled) {
+        next(new ForbiddenError("This feature is disabled for your business"));
+        return;
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}

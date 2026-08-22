@@ -1,6 +1,22 @@
 import { PrismaClient } from "@prisma/client";
-import { ROLE_PERMISSIONS, ROLES } from "@stockflow/shared";
+import { EMAIL_FEATURE_KEYS, FEATURE_KEYS, ROLE_PERMISSIONS, ROLES, SYSTEM_SETTING_KEYS } from "@stockflow/shared";
 import argon2 from "argon2";
+
+async function ensurePlatformDefaults(businessId: string) {
+  await prisma.systemSetting.upsert({
+    where: { key: SYSTEM_SETTING_KEYS.PUBLIC_REGISTRATION },
+    create: { key: SYSTEM_SETTING_KEYS.PUBLIC_REGISTRATION, value: "true" },
+    update: {}
+  });
+  await prisma.featureFlag.createMany({
+    data: FEATURE_KEYS.map((key) => ({ businessId, key, enabled: true })),
+    skipDuplicates: true
+  });
+  await prisma.emailNotificationSetting.createMany({
+    data: EMAIL_FEATURE_KEYS.map((feature) => ({ businessId, feature, enabled: false })),
+    skipDuplicates: true
+  });
+}
 
 const prisma = new PrismaClient();
 
@@ -64,6 +80,7 @@ async function main() {
     await prisma.invoiceSeries.create({
       data: { businessId: business.id, name: "default", prefix: "INV", nextNumber: 1, padding: 5 }
     });
+    await ensurePlatformDefaults(business.id);
 
     // Master data
     await prisma.unit.createMany({
@@ -359,6 +376,8 @@ async function main() {
     console.log(`  + customers, suppliers, demo sales & purchases`);
   } else {
     console.log("Seed data already exists, skipping.");
+    const biz = await prisma.business.findFirst();
+    if (biz) await ensurePlatformDefaults(biz.id);
   }
 }
 

@@ -6,6 +6,7 @@ import { writeAudit } from "../../lib/audit.js";
 import { prisma } from "../../lib/prisma.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../lib/errors.js";
 import { settingsForBusiness } from "../settings/service.js";
+import { queueFeatureEmail } from "../../lib/email.js";
 
 export interface PurchaseCreateInput {
   businessId: string;
@@ -199,6 +200,13 @@ export async function completePurchase(input: PurchaseCreateInput) {
       return created;
     },
     { isolationLevel: "Serializable", maxWait: 5000, timeout: 20000 }
+  );
+
+  queueFeatureEmail(
+    input.businessId,
+    "purchase_received",
+    "Purchase received",
+    `Purchase from ${supplier.name} for ₹${(summary.totalPaise / 100).toFixed(2)} was received.`
   );
 
   return prisma.purchase.findUnique({

@@ -1,5 +1,5 @@
 import type { Response } from "express";
-import { ROLE_PERMISSIONS } from "@stockflow/shared";
+import { EMAIL_FEATURE_KEYS, FEATURE_KEYS, ROLE_PERMISSIONS, SYSTEM_SETTING_KEYS } from "@stockflow/shared";
 import { randomUUID } from "node:crypto";
 import { env } from "../../config/env.js";
 import {
@@ -14,7 +14,7 @@ import {
   verifyRefreshToken
 } from "../../lib/auth.js";
 import { writeAudit } from "../../lib/audit.js";
-import { ConflictError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 
 export async function login(email: string, password: string, ip?: string) {
@@ -113,6 +113,12 @@ export async function registerBusiness(input: {
   password: string;
   businessName: string;
 }) {
+  const setting = await prisma.systemSetting.findUnique({
+    where: { key: SYSTEM_SETTING_KEYS.PUBLIC_REGISTRATION }
+  });
+  if (setting && setting.value !== "true") {
+    throw new ForbiddenError("Public registration is disabled by the administrator");
+  }
   const existing = await prisma.user.findUnique({ where: { email: input.email } });
   if (existing) throw new ConflictError("Email already registered");
 
@@ -145,6 +151,12 @@ export async function registerBusiness(input: {
     });
     await tx.invoiceSeries.create({
       data: { businessId: business.id, name: "default", prefix: "INV", nextNumber: 1, padding: 5 }
+    });
+    await tx.featureFlag.createMany({
+      data: FEATURE_KEYS.map((key) => ({ businessId: business.id, key, enabled: true }))
+    });
+    await tx.emailNotificationSetting.createMany({
+      data: EMAIL_FEATURE_KEYS.map((feature) => ({ businessId: business.id, feature, enabled: false }))
     });
 
     // Seed default catalog master data

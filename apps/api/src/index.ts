@@ -21,6 +21,7 @@ import { reportsRouter } from "./domains/reports/routes.js";
 import { dashboardRouter } from "./domains/dashboard/routes.js";
 import { auditRouter } from "./domains/audit/routes.js";
 import { notificationsRouter } from "./domains/notifications/routes.js";
+import { notesRouter } from "./domains/notes/routes.js";
 
 export function createApp(): express.Express {
   const app = express();
@@ -85,6 +86,7 @@ export function createApp(): express.Express {
   app.use("/api/dashboard", dashboardRouter);
   app.use("/api/audit", auditRouter);
   app.use("/api/notifications", notificationsRouter);
+  app.use("/api/notes", notesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

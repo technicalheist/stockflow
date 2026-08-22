@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { requireAuth, requireFeature, requirePermission , requireBusinessId } from "../../middleware/auth.js";
 import { writeAudit } from "../../lib/audit.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../lib/errors.js";
 import { stockStatus } from "../inventory/service.js";
@@ -10,6 +10,11 @@ import { getBalance } from "../../lib/inventory.js";
 
 export const catalogRouter: Router = Router();
 catalogRouter.use(requireAuth);
+catalogRouter.use("/categories", requireFeature("master_data"));
+catalogRouter.use("/brands", requireFeature("master_data"));
+catalogRouter.use("/units", requireFeature("master_data"));
+catalogRouter.use("/tax-rates", requireFeature("master_data"));
+catalogRouter.use("/products", requireFeature("products"));
 
 const idParam = z.object({ id: z.string().min(1) });
 

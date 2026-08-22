@@ -16,10 +16,12 @@
     "@prisma/client": "^6.2.1",
     "@stockflow/shared": "workspace:*",
     "dotenv": "^16.4.7",
+    "nodemailer": "^9.0.5",
     "pino": "^9.6.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
+    "@types/nodemailer": "^8.0.1",
     "prisma": "^6.2.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"

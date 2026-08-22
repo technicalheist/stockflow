@@ -69,7 +69,8 @@ export const PERMISSIONS = {
   // Operations
   "audit:view": "View audit history",
   "notifications:view": "View notifications",
-  "tax:manage": "Manage tax configuration"
+  "tax:manage": "Manage tax configuration",
+  "data:export": "Export business data"
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -123,7 +124,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     "payments:view",
     "locations:view",
     "audit:view",
-    "notifications:view"
+    "notifications:view",
+    "data:export"
   ],
 
   [ROLES.BILLING_STAFF]: [
