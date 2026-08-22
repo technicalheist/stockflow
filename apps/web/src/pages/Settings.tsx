@@ -511,31 +511,27 @@ function ExportPanel() {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/business/export/${format}?scope=${scope}`, { credentials: "include" });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
+      const url = `/api/business/export/${format}?scope=${scope}`;
+      // Pre-flight: validate status and content type before triggering the
+      // download, so errors surface as messages instead of broken files.
+      const check = await fetch(url, { method: "HEAD", credentials: "include" });
+      if (!check.ok) {
+        const body = await check.json().catch(() => null);
         throw new Error(body?.error?.message ?? "Export failed");
       }
-      const contentType = res.headers.get("content-type") ?? "";
-      if (format === "json" && !contentType.includes("application/json")) {
-        const text = await res.text();
-        throw new Error(`Unexpected response (${contentType || "no content type"}). If this persists, the server may need restarting.`);
+      const contentType = check.headers.get("content-type") ?? "";
+      const expected =
+        format === "json" ? "application/json" : format === "xlsx" ? "spreadsheetml" : "text/csv";
+      if (!contentType.includes(expected)) {
+        throw new Error(`Unexpected response (${contentType || "no content type"}). Please try again.`);
       }
-      if (format === "xlsx" && !contentType.includes("spreadsheetml")) {
-        throw new Error("Unexpected response — expected an Excel file.");
+      // Download directly from the endpoint: the server's Content-Disposition
+      // header names the file (works in all browsers, incl. Safari, which
+      // ignores JS download attributes on blob URLs).
+      const win = window.open(url, "_blank");
+      if (!win) {
+        throw new Error("Download was blocked. Allow pop-ups for this site, or press Command+click.");
       }
-      if (format === "csv" && !contentType.includes("text/csv")) {
-        throw new Error("Unexpected response — expected a CSV file.");
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.${EXT[format]}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
       setNotice(`Export downloaded as ${EXT[format].toUpperCase()}. Sections are filtered by your permissions.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Export failed");

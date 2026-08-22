@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { NextFunction, Request, Response } from "express";
 import ExcelJS from "exceljs";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
@@ -430,7 +431,7 @@ businessRouter.patch("/email-notifications/:feature", requirePermission("busines
 // view permissions so lower roles cannot export admin-level data)
 // ---------------------------------------------------------------------------
 
-businessRouter.get("/export", requirePermission("data:export"), async (req, res, next) => {
+async function exportJsonHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const scope = typeof req.query.scope === "string" && req.query.scope.length > 0 ? req.query.scope : "all";
     const businessId = requireBusinessId(req.auth);
@@ -503,13 +504,16 @@ businessRouter.get("/export", requirePermission("data:export"), async (req, res,
     res.setHeader("Content-Type", "application/json");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="stockflow-export-${new Date().toISOString().slice(0, 10)}.json"`
+      `attachment; filename="stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.json"`
     );
     res.json({ data: bundle });
   } catch (err) {
     next(err);
   }
-});
+}
+
+businessRouter.get("/export", requirePermission("data:export"), exportJsonHandler);
+businessRouter.get("/export/json", requirePermission("data:export"), exportJsonHandler);
 
 // ---------------------------------------------------------------------------
 // Data export — CSV (Excel-friendly). Same permission model as the JSON export.
@@ -685,7 +689,7 @@ businessRouter.get("/export/csv", requirePermission("data:export"), async (req, 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="stockflow-export-${new Date().toISOString().slice(0, 10)}.csv"`
+      `attachment; filename="stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.csv"`
     );
     res.send(parts.join("\n\n") + "\n");
   } catch (err) {
@@ -922,7 +926,7 @@ businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req,
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="stockflow-export-${new Date().toISOString().slice(0, 10)}.xlsx"`
+      `attachment; filename="stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.xlsx"`
     );
     await workbook.xlsx.write(res);
     res.end();
