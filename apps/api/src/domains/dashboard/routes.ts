@@ -139,7 +139,7 @@ dashboardRouter.get("/", async (req, res, next) => {
           todayInvoices,
           totalProducts: productCount,
           totalInventoryValue: withStock.reduce(
-            (s, p) => s + p.quantity * p.purchasePrice,
+            (s, p) => s + Math.round((p.quantity * p.purchasePrice) / 10000),
             0
           ),
           lowStockProducts: low.length,

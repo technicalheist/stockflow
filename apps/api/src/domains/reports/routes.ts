@@ -306,7 +306,7 @@ reportsRouter.get("/inventory/stock", async (req, res, next) => {
         minimumStock: p.minimumStock,
         sellingPrice: p.sellingPrice,
         purchasePrice: p.purchasePrice,
-        stockValue: quantity * p.purchasePrice,
+        stockValue: Math.round((quantity * p.purchasePrice) / 10000),
         status: stockStatus(quantity, p.minimumStock)
       };
     });

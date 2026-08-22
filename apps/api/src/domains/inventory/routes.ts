@@ -67,7 +67,7 @@ inventoryRouter.get("/stock", requirePermission("inventory:view"), async (req, r
         minimumStock: p.minimumStock,
         sellingPrice: p.sellingPrice,
         purchasePrice: p.purchasePrice,
-        stockValue: quantity * p.purchasePrice,
+        stockValue: Math.round((quantity * p.purchasePrice) / 10000),
         status: stockStatus(quantity, p.minimumStock),
         active: p.active,
         locations: p.balances.map((b) => ({ locationId: b.locationId, name: b.location.name, quantity: b.quantity }))
