@@ -70,7 +70,7 @@ export function Button({
 // Card
 // ---------------------------------------------------------------------------
 
-export interface CardProps extends HTMLAttributes<HTMLDivElement> {
+export interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   title?: ReactNode;
   action?: ReactNode;
 }
