@@ -21,8 +21,12 @@
   @apply bg-slate-950 text-slate-100;
 }
 
-.dark .bg-white {
+.dark .bg-white,
+.dark .bg-white\/90 {
   background-color: #1e293b;
+}
+.dark .bg-white\/90 {
+  background-color: rgba(30, 41, 59, 0.9);
 }
 .dark .bg-slate-50 {
   background-color: #0f172a;
