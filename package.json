@@ -1,0 +1,24 @@
+{
+  "name": "stockflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Inventory Management and Billing System",
+  "packageManager": "pnpm@11.21.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @stockflow/api --filter @stockflow/web --filter @stockflow/worker dev",
+    "dev:api": "pnpm --filter @stockflow/api dev",
+    "dev:web": "pnpm --filter @stockflow/web dev",
+    "dev:worker": "pnpm --filter @stockflow/worker dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:api": "pnpm --filter @stockflow/api test",
+    "db:migrate": "pnpm --filter @stockflow/api db:migrate",
+    "db:seed": "pnpm --filter @stockflow/api db:seed",
+    "db:studio": "pnpm --filter @stockflow/api db:studio"
+  }
+}
