@@ -133,3 +133,19 @@ Build vertical slices that are useful and testable, not isolated screens. The sa
 5. Build the React workflow and browser tests.
 6. Add auditing, notifications/reporting projections where applicable.
 7. Verify Docker Compose, CI, accessibility, and operational documentation.
+
+## Phase 9 — Platform features (documentation, flags, export, email, notes, theming)
+
+**Goal:** Add the self-service platform features requested after the core workflow went live.
+
+**Deliverables**
+
+- **In-app documentation** (`/docs`): topic-based help sections covering every module (billing, purchases, inventory, returns, reports, settings) plus quick-start and FAQ.
+- **Feature flags** (`Settings > Features`): per-business enable/disable of modules — products, sales, purchases, returns, inventory, customers, suppliers, reports, users, roles, audit, master data, notifications, exports, email notifications. Disabled features return `403 FEATURE_DISABLED` from the API; the UI hides disabled modules from the sidebar.
+- **Public registration toggle** (`Settings > General`): a global system setting that disables `POST /api/auth/register` (returns `403 REGISTRATION_DISABLED`) so an operator can prevent strangers from creating accounts.
+- **Role-aware data export** (`Settings > Export`): a `data:export` permission granted to Administrator and Manager. The export endpoint builds a JSON bundle (catalog, contacts, sales, purchases, inventory) and filters each section by the caller's permissions — a billing or inventory employee cannot export sections they cannot view.
+- **Email notifications** (`Settings > Email notifications`): per-feature toggles (low stock, out of stock, customer/supplier dues, overdue, sale completed, purchase received, adjustments, cancellations). SMTP settings come from environment variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`); email sending is best-effort and skipped when SMTP is not configured. The worker sends emails for enabled alert features.
+- **Personal notes** (`/notes`): per-user quick notes with create/edit/delete and pinning, isolated by user.
+- **Dark/light theme**: persisted toggle in the topbar (localStorage), class-based dark mode with a palette override layer.
+
+**Acceptance:** A feature can be disabled and enforced server-side; registration can be blocked; an admin can export all data while a billing-staff account cannot export restricted sections; emails are dispatched (or logged as skipped) when SMTP is configured; notes are user-private; theme persists across sessions.
