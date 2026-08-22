@@ -1,4 +1,5 @@
 import { Router } from "express";
+import ExcelJS from "exceljs";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
@@ -505,6 +506,426 @@ businessRouter.get("/export", requirePermission("data:export"), async (req, res,
       `attachment; filename="stockflow-export-${new Date().toISOString().slice(0, 10)}.json"`
     );
     res.json({ data: bundle });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Data export — CSV (Excel-friendly). Same permission model as the JSON export.
+// ---------------------------------------------------------------------------
+
+function toCsv(rows: Array<Record<string, unknown>>): string {
+  if (rows.length === 0) return "";
+  const headers = Object.keys(rows[0]!);
+  const escape = (v: unknown) => {
+    const str = String(v ?? "");
+    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+  return [headers.join(","), ...rows.map((r) => headers.map((h) => escape(r[h])).join(","))].join("\n");
+}
+
+businessRouter.get("/export/csv", requirePermission("data:export"), async (req, res, next) => {
+  try {
+    const scope = typeof req.query.scope === "string" && req.query.scope.length > 0 ? req.query.scope : "all";
+    const businessId = requireBusinessId(req.auth);
+    const perms = req.auth!.permissions;
+    const parts: string[] = [];
+    const want = (key: string) => scope === "all" || scope === key;
+
+    if (want("catalog") && perms.includes("products:view")) {
+      const products = await prisma.product.findMany({
+        where: { businessId },
+        include: { category: true, brand: true, unit: true, taxRate: true, balances: true }
+      });
+      parts.push("## Products");
+      parts.push(
+        toCsv(
+          products.map((p) => ({
+            name: p.name,
+            sku: p.sku,
+            barcode: p.barcode ?? "",
+            category: p.category?.name ?? "",
+            brand: p.brand?.name ?? "",
+            unit: p.unit?.name ?? "",
+            selling_price: p.sellingPrice,
+            purchase_price: p.purchasePrice,
+            mrp: p.mrp,
+            gst_rate: p.taxRate?.rate ?? 0,
+            hsn: p.hsnCode ?? "",
+            stock: p.balances.reduce((s, b) => s + b.quantity, 0) / 10000,
+            status: p.active ? "active" : "inactive"
+          }))
+        )
+      );
+    }
+
+    if (want("contacts")) {
+      if (perms.includes("customers:view")) {
+        const customers = await prisma.customer.findMany({
+          where: { businessId },
+          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
+        });
+        parts.push("## Customers");
+        parts.push(
+          toCsv(
+            customers.map((c) => ({
+              name: c.name,
+              mobile: c.mobile ?? "",
+              email: c.email ?? "",
+              gstin: c.gstin ?? "",
+              type: c.type,
+              balance: (c.ledger[0]?.balanceAfter ?? c.openingBalance) / 100,
+              active: c.active
+            }))
+          )
+        );
+      }
+      if (perms.includes("suppliers:view")) {
+        const suppliers = await prisma.supplier.findMany({
+          where: { businessId },
+          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
+        });
+        parts.push("## Suppliers");
+        parts.push(
+          toCsv(
+            suppliers.map((s) => ({
+              name: s.name,
+              contact_person: s.contactPerson ?? "",
+              mobile: s.mobile ?? "",
+              email: s.email ?? "",
+              gstin: s.gstin ?? "",
+              balance: (s.ledger[0]?.balanceAfter ?? s.openingBalance) / 100,
+              active: s.active
+            }))
+          )
+        );
+      }
+    }
+
+    if (want("sales") && perms.includes("sales:view")) {
+      const sales = await prisma.sale.findMany({
+        where: { businessId },
+        include: { invoice: true, customer: true }
+      });
+      parts.push("## Sales");
+      parts.push(
+        toCsv(
+          sales.map((s) => ({
+            invoice: s.invoice?.number ?? "",
+            date: s.createdAt.toISOString().slice(0, 10),
+            customer: s.customer?.name ?? "Walk-in",
+            total: s.totalPaise / 100,
+            paid: s.amountPaidPaise / 100,
+            due: s.amountDuePaise / 100,
+            status: s.status
+          }))
+        )
+      );
+    }
+
+    if (want("purchases") && perms.includes("purchases:view")) {
+      const purchases = await prisma.purchase.findMany({
+        where: { businessId },
+        include: { supplier: true }
+      });
+      parts.push("## Purchases");
+      parts.push(
+        toCsv(
+          purchases.map((p) => ({
+            date: p.createdAt.toISOString().slice(0, 10),
+            supplier: p.supplier.name,
+            total: p.totalPaise / 100,
+            paid: p.amountPaidPaise / 100,
+            due: p.amountDuePaise / 100,
+            status: p.status
+          }))
+        )
+      );
+    }
+
+    if (want("inventory") && perms.includes("inventory:view")) {
+      const balances = await prisma.inventoryBalance.findMany({
+        where: { product: { businessId } },
+        include: { product: { select: { name: true, sku: true } }, location: { select: { name: true } } }
+      });
+      parts.push("## Inventory balances");
+      parts.push(
+        toCsv(
+          balances.map((b) => ({
+            product: b.product.name,
+            sku: b.product.sku,
+            location: b.location.name,
+            quantity: b.quantity / 10000
+          }))
+        )
+      );
+      const movements = await prisma.inventoryMovement.findMany({
+        where: { product: { businessId } },
+        orderBy: { createdAt: "asc" },
+        include: { product: { select: { name: true, sku: true } } }
+      });
+      parts.push("## Stock movements");
+      parts.push(
+        toCsv(
+          movements.map((m) => ({
+            date: m.createdAt.toISOString().slice(0, 10),
+            product: m.product.name,
+            sku: m.product.sku,
+            type: m.type,
+            quantity_delta: m.quantityDelta / 10000,
+            balance_before: m.balanceBefore / 10000,
+            balance_after: m.balanceAfter / 10000,
+            reference: m.referenceNumber ?? ""
+          }))
+        )
+      );
+    }
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="stockflow-export-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
+    res.send(parts.join("\n\n") + "\n");
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Data export — Excel (.xlsx). Same permission model as the JSON export.
+// ---------------------------------------------------------------------------
+
+businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req, res, next) => {
+  try {
+    const scope = typeof req.query.scope === "string" && req.query.scope.length > 0 ? req.query.scope : "all";
+    const businessId = requireBusinessId(req.auth);
+    const perms = req.auth!.permissions;
+    const want = (key: string) => scope === "all" || scope === key;
+
+    const workbook = new ExcelJS.Workbook();
+    const styleHeader = (ws: ExcelJS.Worksheet) => {
+      ws.getRow(1).font = { bold: true };
+      ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBEAFE" } };
+      ws.columns.forEach((col) => {
+        if (col.header) {
+          col.width = Math.min(40, Math.max(12, String(col.header).length + 6));
+        }
+      });
+    };
+
+    if (want("catalog") && perms.includes("products:view")) {
+      const products = await prisma.product.findMany({
+        where: { businessId },
+        include: { category: true, brand: true, unit: true, taxRate: true, balances: true }
+      });
+      const ws = workbook.addWorksheet("Products");
+      ws.columns = [
+        { header: "Name", key: "name" },
+        { header: "SKU", key: "sku" },
+        { header: "Barcode", key: "barcode" },
+        { header: "Category", key: "category" },
+        { header: "Brand", key: "brand" },
+        { header: "Unit", key: "unit" },
+        { header: "Selling price", key: "selling_price" },
+        { header: "Purchase price", key: "purchase_price" },
+        { header: "MRP", key: "mrp" },
+        { header: "GST %", key: "gst_rate" },
+        { header: "HSN", key: "hsn" },
+        { header: "Stock", key: "stock" },
+        { header: "Status", key: "status" }
+      ];
+      products.forEach((p) =>
+        ws.addRow({
+          name: p.name,
+          sku: p.sku,
+          barcode: p.barcode ?? "",
+          category: p.category?.name ?? "",
+          brand: p.brand?.name ?? "",
+          unit: p.unit?.name ?? "",
+          selling_price: p.sellingPrice / 100,
+          purchase_price: p.purchasePrice / 100,
+          mrp: p.mrp / 100,
+          gst_rate: p.taxRate?.rate ?? 0,
+          hsn: p.hsnCode ?? "",
+          stock: p.balances.reduce((sum, b) => sum + b.quantity, 0) / 10000,
+          status: p.active ? "active" : "inactive"
+        })
+      );
+      styleHeader(ws);
+    }
+
+    if (want("contacts")) {
+      if (perms.includes("customers:view")) {
+        const customers = await prisma.customer.findMany({
+          where: { businessId },
+          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
+        });
+        const ws = workbook.addWorksheet("Customers");
+        ws.columns = [
+          { header: "Name", key: "name" },
+          { header: "Mobile", key: "mobile" },
+          { header: "Email", key: "email" },
+          { header: "GSTIN", key: "gstin" },
+          { header: "Type", key: "type" },
+          { header: "Balance", key: "balance" },
+          { header: "Active", key: "active" }
+        ];
+        customers.forEach((c) =>
+          ws.addRow({
+            name: c.name,
+            mobile: c.mobile ?? "",
+            email: c.email ?? "",
+            gstin: c.gstin ?? "",
+            type: c.type,
+            balance: (c.ledger[0]?.balanceAfter ?? c.openingBalance) / 100,
+            active: c.active ? "yes" : "no"
+          })
+        );
+        styleHeader(ws);
+      }
+      if (perms.includes("suppliers:view")) {
+        const suppliers = await prisma.supplier.findMany({
+          where: { businessId },
+          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
+        });
+        const ws = workbook.addWorksheet("Suppliers");
+        ws.columns = [
+          { header: "Name", key: "name" },
+          { header: "Contact person", key: "contact" },
+          { header: "Mobile", key: "mobile" },
+          { header: "Email", key: "email" },
+          { header: "GSTIN", key: "gstin" },
+          { header: "Balance", key: "balance" },
+          { header: "Active", key: "active" }
+        ];
+        suppliers.forEach((su) =>
+          ws.addRow({
+            name: su.name,
+            contact: su.contactPerson ?? "",
+            mobile: su.mobile ?? "",
+            email: su.email ?? "",
+            gstin: su.gstin ?? "",
+            balance: (su.ledger[0]?.balanceAfter ?? su.openingBalance) / 100,
+            active: su.active ? "yes" : "no"
+          })
+        );
+        styleHeader(ws);
+      }
+    }
+
+    if (want("sales") && perms.includes("sales:view")) {
+      const sales = await prisma.sale.findMany({
+        where: { businessId },
+        include: { invoice: true, customer: true }
+      });
+      const ws = workbook.addWorksheet("Sales");
+      ws.columns = [
+        { header: "Invoice", key: "invoice" },
+        { header: "Date", key: "date" },
+        { header: "Customer", key: "customer" },
+        { header: "Total", key: "total" },
+        { header: "Paid", key: "paid" },
+        { header: "Due", key: "due" },
+        { header: "Status", key: "status" }
+      ];
+      sales.forEach((sa) =>
+        ws.addRow({
+          invoice: sa.invoice?.number ?? "",
+          date: sa.createdAt.toISOString().slice(0, 10),
+          customer: sa.customer?.name ?? "Walk-in",
+          total: sa.totalPaise / 100,
+          paid: sa.amountPaidPaise / 100,
+          due: sa.amountDuePaise / 100,
+          status: sa.status
+        })
+      );
+      styleHeader(ws);
+    }
+
+    if (want("purchases") && perms.includes("purchases:view")) {
+      const purchases = await prisma.purchase.findMany({
+        where: { businessId },
+        include: { supplier: true }
+      });
+      const ws = workbook.addWorksheet("Purchases");
+      ws.columns = [
+        { header: "Date", key: "date" },
+        { header: "Supplier", key: "supplier" },
+        { header: "Total", key: "total" },
+        { header: "Paid", key: "paid" },
+        { header: "Due", key: "due" },
+        { header: "Status", key: "status" }
+      ];
+      purchases.forEach((p) =>
+        ws.addRow({
+          date: p.createdAt.toISOString().slice(0, 10),
+          supplier: p.supplier.name,
+          total: p.totalPaise / 100,
+          paid: p.amountPaidPaise / 100,
+          due: p.amountDuePaise / 100,
+          status: p.status
+        })
+      );
+      styleHeader(ws);
+    }
+
+    if (want("inventory") && perms.includes("inventory:view")) {
+      const balances = await prisma.inventoryBalance.findMany({
+        where: { product: { businessId } },
+        include: { product: { select: { name: true, sku: true } }, location: { select: { name: true } } }
+      });
+      const ws = workbook.addWorksheet("Inventory balances");
+      ws.columns = [
+        { header: "Product", key: "product" },
+        { header: "SKU", key: "sku" },
+        { header: "Location", key: "location" },
+        { header: "Quantity", key: "quantity" }
+      ];
+      balances.forEach((b) =>
+        ws.addRow({ product: b.product.name, sku: b.product.sku, location: b.location.name, quantity: b.quantity / 10000 })
+      );
+      styleHeader(ws);
+
+      const movements = await prisma.inventoryMovement.findMany({
+        where: { product: { businessId } },
+        orderBy: { createdAt: "asc" },
+        include: { product: { select: { name: true, sku: true } } }
+      });
+      const ws2 = workbook.addWorksheet("Stock movements");
+      ws2.columns = [
+        { header: "Date", key: "date" },
+        { header: "Product", key: "product" },
+        { header: "SKU", key: "sku" },
+        { header: "Type", key: "type" },
+        { header: "Quantity delta", key: "delta" },
+        { header: "Balance before", key: "before" },
+        { header: "Balance after", key: "after" },
+        { header: "Reference", key: "reference" }
+      ];
+      movements.forEach((m) =>
+        ws2.addRow({
+          date: m.createdAt.toISOString().slice(0, 10),
+          product: m.product.name,
+          sku: m.product.sku,
+          type: m.type,
+          delta: m.quantityDelta / 10000,
+          before: m.balanceBefore / 10000,
+          after: m.balanceAfter / 10000,
+          reference: m.referenceNumber ?? ""
+        })
+      );
+      styleHeader(ws2);
+    }
+
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="stockflow-export-${new Date().toISOString().slice(0, 10)}.xlsx"`
+    );
+    await workbook.xlsx.write(res);
+    res.end();
   } catch (err) {
     next(err);
   }

@@ -484,9 +484,20 @@ const EXPORT_SCOPES = [
   { key: "inventory", label: "Inventory (balances & movements)" }
 ];
 
+type ExportFormat = "xlsx" | "csv" | "json";
+
+const EXPORT_FORMATS: Array<{ key: ExportFormat; label: string; hint: string }> = [
+  { key: "xlsx", label: "Excel (.xlsx)", hint: "Best for opening in Excel/Sheets" },
+  { key: "csv", label: "CSV (.csv)", hint: "Comma-separated, opens in any spreadsheet" },
+  { key: "json", label: "JSON (.json)", hint: "Raw structured data" }
+];
+
+const EXT: Record<ExportFormat, string> = { xlsx: "xlsx", csv: "csv", json: "json" };
+
 function ExportPanel() {
   const { user } = useAuth();
   const [scope, setScope] = useState("all");
+  const [format, setFormat] = useState<ExportFormat>("xlsx");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -500,21 +511,32 @@ function ExportPanel() {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/business/export?scope=${scope}`, { credentials: "include" });
+      const res = await fetch(`/api/business/export/${format}?scope=${scope}`, { credentials: "include" });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         throw new Error(body?.error?.message ?? "Export failed");
+      }
+      const contentType = res.headers.get("content-type") ?? "";
+      if (format === "json" && !contentType.includes("application/json")) {
+        const text = await res.text();
+        throw new Error(`Unexpected response (${contentType || "no content type"}). If this persists, the server may need restarting.`);
+      }
+      if (format === "xlsx" && !contentType.includes("spreadsheetml")) {
+        throw new Error("Unexpected response — expected an Excel file.");
+      }
+      if (format === "csv" && !contentType.includes("text/csv")) {
+        throw new Error("Unexpected response — expected a CSV file.");
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.${EXT[format]}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setNotice("Export downloaded. Sections are filtered by your permissions.");
+      setNotice(`Export downloaded as ${EXT[format].toUpperCase()}. Sections are filtered by your permissions.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Export failed");
     } finally {
@@ -555,10 +577,34 @@ function ExportPanel() {
           </label>
         ))}
       </div>
-      <div className="mt-5 flex justify-end">
-        <Button onClick={() => void download()} loading={busy} disabled={!canExport}>
-          Download export
-        </Button>
+      <div className="mt-5">
+        <p className="mb-2 text-sm font-medium text-slate-700">Format</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {EXPORT_FORMATS.map((f) => (
+            <label
+              key={f.key}
+              className={`cursor-pointer rounded-lg border px-3 py-2.5 transition-colors ${
+                format === f.key ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <input
+                type="radio"
+                name="export-format"
+                value={f.key}
+                checked={format === f.key}
+                onChange={() => setFormat(f.key)}
+                className="sr-only"
+              />
+              <span className="block text-sm font-medium text-slate-800">{f.label}</span>
+              <span className="block text-[11px] text-slate-500">{f.hint}</span>
+            </label>
+          ))}
+        </div>
+        <div className="mt-4 flex justify-end">
+          <Button onClick={() => void download()} loading={busy} disabled={!canExport}>
+            Download export
+          </Button>
+        </div>
       </div>
     </Card>
   );
