@@ -15,10 +15,12 @@ A modern, professional **Inventory Management and Billing System** for small and
 cp .env.example .env
 docker compose up -d postgres redis   # database only
 pnpm install
-pnpm --filter @stockflow/api exec prisma migrate dev   # create schema
-pnpm --filter @stockflow/api db:seed                    # demo data
-pnpm dev                                                # api on :4000, web on :5173
+pnpm --filter @stockflow/api db:migrate   # apply migrations
+pnpm --filter @stockflow/api db:seed      # demo data
+pnpm dev                                  # api on :4000, web on :5173
 ```
+
+> If Docker Hub is unreachable on your machine, install PostgreSQL locally (e.g. `brew install postgresql@16`), create a `stockflow` superuser role, and point `DATABASE_URL` at it before running the migration commands.
 
 Or run everything in containers:
 
@@ -35,10 +37,22 @@ Requires a PostgreSQL instance and sets `DATABASE_URL` accordingly.
 ## Tests
 
 ```bash
-pnpm test                 # all workspaces
-pnpm --filter @stockflow/api test        # API domain tests
-pnpm --filter @stockflow/shared test     # money/quantity tests
+pnpm test                 # all workspaces (97 unit/integration tests)
+pnpm --filter @stockflow/api test        # API domain tests (80)
+pnpm --filter @stockflow/shared test     # money/quantity/permissions tests (17)
 ```
+
+API tests need a PostgreSQL database (default `postgresql://stockflow:stockflow@localhost:5432/stockflow_test`);
+override with `TEST_DATABASE_URL`. The schema is reset automatically before each run.
+
+## Verifying end-to-end
+
+1. `pnpm dev` starts API (`:4000`) and web (`:5173`).
+2. Sign in with the seeded demo user (`admin@stockflow.local` / `admin12345`).
+3. Create a product → complete a sale with partial payment → check the invoice,
+   stock movement ledger, customer balance, audit history and reports.
+
+Run `pnpm -r typecheck && pnpm -r lint && pnpm -r test` before shipping a change.
 
 ## Key design rules
 
