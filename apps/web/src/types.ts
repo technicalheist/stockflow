@@ -471,6 +471,15 @@ export interface DashboardData {
     totalCustomers: number;
     totalSuppliers: number;
   };
+  analytics: {
+    grossProfitPaise: number;
+    grossMargin: number;
+    monthRevenuePaise: number;
+    monthSalesPaise: number;
+    monthPurchasesPaise: number;
+    byPaymentMethod: Array<{ method: string; _sum: { amountPaise: number } }>;
+    monthlyTrend: Array<{ month: string; salesPaise: number; purchasesPaise: number }>;
+  };
   trend: Array<{ date: string; salesPaise: number; purchasesPaise: number }>;
   topProducts: Array<{ productId: string; name: string; sku: string; quantity: number; amountPaise: number }>;
   lowStock: Array<{ id: string; name: string; sku: string; quantity: number; minimumStock: number; unit: string }>;

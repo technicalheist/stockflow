@@ -130,6 +130,63 @@ dashboardRouter.get("/", async (req, res, next) => {
     const customerBalance = customerDue.reduce((s, c) => s + (c.ledger[0]?.balanceAfter ?? 0), 0);
     const supplierBalance = supplierDue.reduce((s, c) => s + (c.ledger[0]?.balanceAfter ?? 0), 0);
 
+    // --- Extended analytics -----------------------------------------------
+    // Payment method mix for this month
+    const byPaymentMethod = await prisma.payment.groupBy({
+      by: ["method"],
+      where: { businessId, receivedAt: { gte: startOfMonth } },
+      _sum: { amountPaise: true }
+    });
+
+    // Monthly sales vs purchases (last 6 months)
+    const sixMonthsAgo = new Date(startOfMonth);
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+    const monthlySales = await prisma.sale.findMany({
+      where: { businessId, status: COMPLETED, createdAt: { gte: sixMonthsAgo } },
+      select: { createdAt: true, totalPaise: true }
+    });
+    const monthlyPurchases = await prisma.purchase.findMany({
+      where: { businessId, status: COMPLETED, createdAt: { gte: sixMonthsAgo } },
+      select: { createdAt: true, totalPaise: true }
+    });
+    const monthKey = (d: Date) => d.toISOString().slice(0, 7);
+    const monthlyMap = new Map<string, { salesPaise: number; purchasesPaise: number }>();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(startOfMonth);
+      d.setMonth(d.getMonth() - i);
+      monthlyMap.set(monthKey(d), { salesPaise: 0, purchasesPaise: 0 });
+    }
+    for (const s of monthlySales) {
+      const cur = monthlyMap.get(monthKey(s.createdAt));
+      if (cur) cur.salesPaise += s.totalPaise;
+    }
+    for (const p of monthlyPurchases) {
+      const cur = monthlyMap.get(monthKey(p.createdAt));
+      if (cur) cur.purchasesPaise += p.totalPaise;
+    }
+    const monthlyTrend = [...monthlyMap.entries()].map(([month, v]) => ({ month, ...v }));
+
+    // Gross profit for this month (revenue minus cost of goods sold)
+    const monthSalesLines = await prisma.saleLine.findMany({
+      where: { sale: { businessId, status: COMPLETED, createdAt: { gte: startOfMonth } } },
+      include: { product: { select: { purchasePrice: true } } }
+    });
+    const monthSalesAgg = await prisma.sale.aggregate({
+      where: { businessId, status: COMPLETED, createdAt: { gte: startOfMonth } },
+      _sum: { totalPaise: true, taxPaise: true }
+    });
+    const monthPurchasesAgg = await prisma.purchase.aggregate({
+      where: { businessId, status: COMPLETED, createdAt: { gte: startOfMonth } },
+      _sum: { totalPaise: true }
+    });
+    const costOfGoods = monthSalesLines.reduce(
+      (s, l) => s + Math.round((l.quantity * l.product.purchasePrice) / 10000),
+      0
+    );
+    const revenue = (monthSalesAgg._sum.totalPaise ?? 0) - (monthSalesAgg._sum.taxPaise ?? 0);
+    const grossProfitPaise = revenue - costOfGoods;
+    const grossMargin = revenue > 0 ? Math.round(((revenue - costOfGoods) / revenue) * 10000) / 100 : 0;
+
     res.json({
       data: {
         stats: {
@@ -148,6 +205,15 @@ dashboardRouter.get("/", async (req, res, next) => {
           pendingSupplierPayments: Math.max(0, supplierBalance),
           totalCustomers: customerCount,
           totalSuppliers: supplierCount
+        },
+        analytics: {
+          grossProfitPaise: Math.max(0, grossProfitPaise),
+          grossMargin,
+          monthRevenuePaise: revenue,
+          monthSalesPaise: monthSalesAgg._sum.totalPaise ?? 0,
+          monthPurchasesPaise: monthPurchasesAgg._sum.totalPaise ?? 0,
+          byPaymentMethod,
+          monthlyTrend
         },
         trend,
         topProducts: topProducts.map((t) => ({
