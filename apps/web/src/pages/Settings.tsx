@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Select, Table, Td } from "@stockflow/ui";
+import { EMAIL_FEATURE_KEYS, FEATURE_KEYS } from "@stockflow/shared";
 import { useApiMutation, useApiQuery, useInvalidate } from "../lib/query";
 import { formatPaise } from "../lib/utils";
 import { ApiError, api } from "../lib/api";
@@ -126,7 +127,10 @@ export default function Settings() {
         tabs={[
           { key: "business", label: "Business" },
           { key: "invoice", label: "Invoice" },
-          { key: "locations", label: "Locations" }
+          { key: "locations", label: "Locations" },
+          { key: "features", label: "Features" },
+          { key: "email", label: "Email notifications" },
+          { key: "export", label: "Export data" }
         ]}
         active={tab}
         onChange={setTab}
@@ -261,7 +265,290 @@ export default function Settings() {
           />
         </>
       )}
+
+      {tab === "features" && <FeaturesPanel />}
+
+      {tab === "email" && <EmailNotificationsPanel />}
+
+      {tab === "export" && <ExportPanel />}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Features (feature flags) + public registration toggle
+// ---------------------------------------------------------------------------
+
+const FEATURE_LABELS: Record<string, string> = {
+  products: "Products",
+  sales: "Sales & billing",
+  purchases: "Purchases",
+  returns: "Returns",
+  inventory: "Inventory",
+  customers: "Customers",
+  suppliers: "Suppliers",
+  reports: "Reports",
+  users: "Users",
+  roles: "Roles & permissions",
+  audit: "Audit history",
+  master_data: "Master data (categories, brands, units, tax)",
+  notifications: "Notifications",
+  exports: "Data export",
+  email_notifications: "Email notifications"
+};
+
+function FeaturesPanel() {
+  const invalidate = useInvalidate();
+  const [error, setError] = useState<string | null>(null);
+  const flags = useApiQuery<Data<Array<{ key: string; enabled: boolean }>>>(["features"], "/business/features");
+  const system = useApiQuery<Data<{ publicRegistration: boolean }>>(["system-settings"], "/business/system-settings");
+
+  const enabledMap = new Map((flags.data?.data ?? []).map((f) => [f.key, f.enabled]));
+
+  async function toggleFlag(key: string, enabled: boolean) {
+    try {
+      await api.patch(`/business/features/${key}`, { enabled });
+      invalidate(["features"]);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update feature");
+    }
+  }
+
+  async function toggleRegistration(value: boolean) {
+    try {
+      await api.patch("/business/system-settings", { publicRegistration: value });
+      invalidate(["system-settings"]);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update setting");
+    }
+  }
+
+  if (flags.isLoading || system.isLoading) return <LoadingState label="Loading features…" />;
+  if (flags.error || system.error) {
+    return <ErrorState message="Failed to load features" onRetry={() => { void flags.refetch(); void system.refetch(); }} />;
+  }
+
+  return (
+    <div className="space-y-5">
+      {error && (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>
+      )}
+
+      <Card title="Public registration">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium text-slate-800">Allow new accounts to register</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              When disabled, the create-account page stops accepting new registrations.
+            </p>
+          </div>
+          <button
+            role="switch"
+            aria-checked={system.data?.data.publicRegistration !== false}
+            onClick={() => void toggleRegistration(system.data?.data.publicRegistration === false)}
+            className={`relative h-6 w-11 rounded-full transition-colors ${system.data?.data.publicRegistration !== false ? "bg-blue-600" : "bg-slate-300"}`}
+          >
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${system.data?.data.publicRegistration !== false ? "left-[22px]" : "left-0.5"}`} />
+          </button>
+        </div>
+      </Card>
+
+      <Card title="Module features">
+        <p className="mb-4 text-xs text-slate-500">
+          Disabled modules are hidden from navigation and blocked by the API.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {FEATURE_KEYS.map((key) => {
+            const enabled = enabledMap.get(key) ?? true;
+            return (
+              <div key={key} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2.5">
+                <div>
+                  <p className="text-sm font-medium text-slate-800">{FEATURE_LABELS[key] ?? key}</p>
+                  <p className="text-[11px] text-slate-400">{key}</p>
+                </div>
+                <button
+                  role="switch"
+                  aria-checked={enabled}
+                  onClick={() => void toggleFlag(key, !enabled)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${enabled ? "bg-blue-600" : "bg-slate-300"}`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${enabled ? "left-[22px]" : "left-0.5"}`} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Email notifications
+// ---------------------------------------------------------------------------
+
+const EMAIL_FEATURE_LABELS: Record<string, string> = {
+  low_stock: "Low stock alerts",
+  out_of_stock: "Out of stock alerts",
+  customer_due: "Customer payment due",
+  supplier_due: "Supplier payment due",
+  overdue_payment: "Overdue payments",
+  sale_completed: "Sale completed",
+  purchase_received: "Purchase received",
+  stock_adjustment: "Stock adjustments",
+  invoice_cancellation: "Invoice cancellations"
+};
+
+function EmailNotificationsPanel() {
+  const invalidate = useInvalidate();
+  const [error, setError] = useState<string | null>(null);
+  const settings = useApiQuery<Data<Array<{ feature: string; enabled: boolean; email: string | null }>>>(
+    ["email-notifications"],
+    "/business/email-notifications"
+  );
+
+  const settingMap = new Map((settings.data?.data ?? []).map((s) => [s.feature, s]));
+
+  async function save(feature: string, patch: { enabled?: boolean; email?: string }) {
+    try {
+      await api.patch(`/business/email-notifications/${feature}`, patch);
+      invalidate(["email-notifications"]);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update email setting");
+    }
+  }
+
+  if (settings.isLoading) return <LoadingState label="Loading email settings…" />;
+  if (settings.error) return <ErrorState message="Failed to load email settings" onRetry={() => void settings.refetch()} />;
+
+  return (
+    <Card title="Email notifications">
+      <p className="mb-4 text-xs text-slate-500">
+        Choose which notifications are emailed. SMTP credentials are configured via environment variables
+        (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM). Emails are skipped when SMTP is not configured.
+      </p>
+      {error && (
+        <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>
+      )}
+      <div className="space-y-3">
+        {EMAIL_FEATURE_KEYS.map((feature) => {
+          const row = settingMap.get(feature);
+          const enabled = row?.enabled ?? false;
+          return (
+            <div key={feature} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-slate-800">{EMAIL_FEATURE_LABELS[feature] ?? feature}</p>
+                <p className="text-[11px] text-slate-400">{feature}</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  type="email"
+                  placeholder="recipient email (default: business email)"
+                  defaultValue={row?.email ?? ""}
+                  className="w-64 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/60"
+                  onBlur={(e) => {
+                    if (e.target.value !== (row?.email ?? "")) void save(feature, { email: e.target.value });
+                  }}
+                />
+                <button
+                  role="switch"
+                  aria-checked={enabled}
+                  onClick={() => void save(feature, { enabled: !enabled })}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${enabled ? "bg-blue-600" : "bg-slate-300"}`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${enabled ? "left-[22px]" : "left-0.5"}`} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Data export
+// ---------------------------------------------------------------------------
+
+const EXPORT_SCOPES = [
+  { key: "all", label: "Everything" },
+  { key: "catalog", label: "Catalog (products, categories, brands, units, tax rates)" },
+  { key: "contacts", label: "Customers & suppliers" },
+  { key: "sales", label: "Sales & invoices" },
+  { key: "purchases", label: "Purchases" },
+  { key: "inventory", label: "Inventory (balances & movements)" }
+];
+
+function ExportPanel() {
+  const [scope, setScope] = useState("all");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function download() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/business/export?scope=${scope}`, { credentials: "include" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error?.message ?? "Export failed");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setNotice("Export downloaded. Sections are filtered by your permissions.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Export data">
+      <p className="mb-4 text-xs text-slate-500">
+        Export your business data as JSON. What you can export follows your permissions — employees without
+        view access to a module cannot export it.
+      </p>
+      {error && (
+        <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>
+      )}
+      {notice && (
+        <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status">{notice}</p>
+      )}
+      <div className="space-y-2">
+        {EXPORT_SCOPES.map((s) => (
+          <label key={s.key} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 hover:bg-slate-50">
+            <input
+              type="radio"
+              name="export-scope"
+              value={s.key}
+              checked={scope === s.key}
+              onChange={() => setScope(s.key)}
+              className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span className="text-sm text-slate-700">{s.label}</span>
+          </label>
+        ))}
+      </div>
+      <div className="mt-5 flex justify-end">
+        <Button onClick={() => void download()} loading={busy}>
+          Download export
+        </Button>
+      </div>
+    </Card>
   );
 }
 

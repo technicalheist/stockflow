@@ -31,6 +31,8 @@ import Audit from "./pages/Audit";
 import Users from "./pages/Users";
 import MasterData from "./pages/MasterData";
 import Settings from "./pages/Settings";
+import Notes from "./pages/Notes";
+import Docs from "./pages/Docs";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -89,6 +91,8 @@ export const router = createBrowserRouter([
           { path: "users", element: <Users /> },
           { path: "settings", element: <Settings /> },
           { path: "settings/master-data", element: <MasterData /> },
+          { path: "notes", element: <Notes /> },
+          { path: "docs", element: <Docs /> },
           { path: "*", element: <Navigate to="/" replace /> }
         ]
       }

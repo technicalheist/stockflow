@@ -603,3 +603,13 @@ export interface DuesResponse {
   data: DuesRow[];
   totalDue: number;
 }
+export interface Note {
+  id: string;
+  userId: string;
+  businessId: string | null;
+  title: string;
+  content: string;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

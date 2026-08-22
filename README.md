@@ -54,6 +54,28 @@ override with `TEST_DATABASE_URL`. The schema is reset automatically before each
 
 Run `pnpm -r typecheck && pnpm -r lint && pnpm -r test` before shipping a change.
 
+Tests: `pnpm -r test` runs 124+ unit/integration tests (money math, permissions, tax, inventory ledger,
+sales/purchases/returns atomicity, RBAC, reports, feature flags, exports, notes, notifications).
+
+## Platform features
+
+- **Documentation** (`/docs`): in-app guides for every module plus FAQ.
+- **Feature flags** (`Settings > Features`): enable/disable any module per business; disabled modules are hidden from the sidebar and rejected by the API with `403`.
+- **Public registration toggle**: block new account registrations from Settings.
+- **Role-aware data export** (`Settings > Export data`): JSON export of catalog, contacts, sales, purchases and inventory; each section is only included when the caller's role can view it (`data:export` permission required — Administrator and Manager).
+- **Email notifications** (`Settings > Email notifications`): per-feature toggles (low stock, dues, overdue, sale completed, etc.) with optional per-feature recipients. Configure SMTP via environment variables:
+  ```env
+  SMTP_HOST=smtp.example.com
+  SMTP_PORT=587
+  SMTP_SECURE=false
+  SMTP_USER=you@example.com
+  SMTP_PASS=your-password
+  SMTP_FROM=StockFlow <you@example.com>
+  ```
+  Emails are skipped when SMTP is not configured.
+- **Personal notes** (`/notes`): private per-user quick notes with pinning.
+- **Dark/light theme**: toggle in the top bar, persisted per browser.
+
 ## Key design rules
 
 - Money is **integer paise** everywhere — no floating point.
