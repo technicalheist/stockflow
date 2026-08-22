@@ -15,9 +15,9 @@ import {
   YAxis
 } from "recharts";
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingState, PageHeader, Table, Td } from "@stockflow/ui";
-import { useApiQuery } from "../lib/query";
+import { useApiMutation, useApiQuery, useInvalidate } from "../lib/query";
 import { formatDate, formatPaise, fmtQty, paymentStatusOf } from "../lib/utils";
-import type { DashboardData, Data, Sale } from "../types";
+import type { DashboardData, Data, NotificationsResponse } from "../types";
 import { StatusBadge } from "../components/common";
 import { IconBox, IconPlus, IconPurchase, IconSuppliers, IconUsers } from "../components/Icons";
 
@@ -45,6 +45,31 @@ const METHOD_LABELS: Record<string, string> = {
   bank_transfer: "Bank transfer"
 };
 
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return formatDate(iso);
+}
+
+const NOTIFICATION_ICON: Record<string, { color: string; icon: string }> = {
+  low_stock: { color: "#f59e0b", icon: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" },
+  out_of_stock: { color: "#f43f5e", icon: "M6 18 18 6M6 6l12 12" },
+  customer_due: { color: "#2563eb", icon: "M3 17l6-6 4 4 8-8M14 7h7v7" },
+  supplier_due: { color: "#8b5cf6", icon: "M3 7l6 6 4-4 8 8M14 17h7v-7" },
+  overdue_payment: { color: "#f43f5e", icon: "M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" },
+  expiry: { color: "#d97706", icon: "M12 9v4M12 17h.01" },
+  stock_adjustment: { color: "#06b6d4", icon: "M4 4v6h6M20 20v-6h-6M4 20l4-4 4 4 8-8" },
+  invoice_cancellation: { color: "#f43f5e", icon: "M6 6l12 12M18 6 6 18" },
+  sale_completed: { color: "#10b981", icon: "M20 6 9 17l-5-5" },
+  purchase_received: { color: "#10b981", icon: "M20 12 12 4 4 12M5 12v8h14v-8" }
+};
+
 function tooltipStyle() {
   return {
     borderRadius: 12,
@@ -55,7 +80,16 @@ function tooltipStyle() {
 }
 
 export default function Dashboard() {
+  const invalidate = useInvalidate();
   const { data, isLoading, error, refetch } = useApiQuery<Data<DashboardData>>(["dashboard"], "/dashboard");
+  const notifications = useApiQuery<NotificationsResponse>(["notifications", "dashboard"], "/notifications?pageSize=8");
+  const markRead = useApiMutation<Data<{ ok: boolean }>, { id: string }>(
+    (vars) => `/notifications/${vars.id}/read`,
+    "post",
+    {
+      onSuccess: () => invalidate(["notifications"])
+    }
+  );
 
   if (isLoading) return <LoadingState label="Loading dashboard…" />;
   if (error || !data) return <ErrorState message={error?.message ?? "Failed to load dashboard"} onRetry={() => void refetch()} />;
@@ -430,32 +464,49 @@ export default function Dashboard() {
         </Card>
 
         <Card
-          title="Recent sales"
+          title="Notifications"
           action={
-            <Link to="/invoices" className="text-xs font-medium text-blue-600 hover:text-blue-700">
-              View all
-            </Link>
+            <span className="text-xs text-slate-400">
+              {notifications.data?.unread ? `${notifications.data.unread} unread` : "All caught up"}
+            </span>
           }
         >
-          {d.recentSales.length === 0 ? (
-            <EmptyState title="No sales yet" description="Create your first invoice to see it here." />
+          {notifications.isLoading ? (
+            <LoadingState label="Loading notifications…" />
+          ) : !notifications.data || notifications.data.data.length === 0 ? (
+            <EmptyState title="No notifications" description="Alerts for stock, payments and sales will appear here." />
           ) : (
-            <Table headers={["Invoice", "Total", "Status"]}>
-              {d.recentSales.slice(0, 6).map((sale: Sale) => (
-                <tr key={sale.id}>
-                  <Td>
-                    <Link to={`/invoices/${sale.id}`} className="font-medium text-blue-600 hover:text-blue-700">
-                      {sale.invoice?.number ?? "—"}
-                    </Link>
-                    <p className="text-xs text-slate-400">{sale.customer?.name ?? "Walk-in"}</p>
-                  </Td>
-                  <Td className="font-medium">{formatPaise(sale.totalPaise)}</Td>
-                  <Td>
-                    <StatusBadge status={sale.status} />
-                  </Td>
-                </tr>
-              ))}
-            </Table>
+            <div className="max-h-96 space-y-1.5 overflow-y-auto">
+              {notifications.data.data.map((n) => {
+                const meta = NOTIFICATION_ICON[n.type] ?? { color: "#64748b", icon: "M12 5v14M5 12h14" };
+                return (
+                  <button
+                    key={n.id}
+                    className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors hover:bg-slate-50 ${
+                      n.readAt ? "border-slate-100 bg-white" : "border-blue-100 bg-blue-50/50"
+                    }`}
+                    onClick={() => void markRead.mutate({ id: n.id })}
+                  >
+                    <span
+                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                      style={{ background: `${meta.color}1a`, color: meta.color }}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d={meta.icon} />
+                      </svg>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-medium text-slate-800">{n.title}</span>
+                        {!n.readAt && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-500" />}
+                      </span>
+                      {n.message && <span className="mt-0.5 block truncate text-xs text-slate-500">{n.message}</span>}
+                      <span className="mt-0.5 block text-[11px] text-slate-400">{timeAgo(n.createdAt)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </Card>
       </div>

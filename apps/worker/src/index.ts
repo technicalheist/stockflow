@@ -54,10 +54,79 @@ async function generateStockAlerts() {
   logger.info({ created }, "Stock alerts generated");
 }
 
+async function generateDueAlerts() {
+  const OVERDUE_AFTER_DAYS = 30;
+
+  // Customers with a receivable balance
+  const customers = await prisma.customer.findMany({
+    where: { active: true },
+    include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } },
+    take: 500
+  });
+  let created = 0;
+  for (const c of customers) {
+    const balance = c.ledger[0]?.balanceAfter ?? c.openingBalance;
+    if (balance <= 0) continue;
+    const isOverdue = await prisma.sale.findFirst({
+      where: { customerId: c.id, status: "completed", amountDuePaise: { gt: 0 }, completedAt: { lt: new Date(Date.now() - OVERDUE_AFTER_DAYS * 86400000) } }
+    });
+    const type = isOverdue ? "overdue_payment" : "customer_due";
+    const existing = await prisma.notification.findFirst({
+      where: { businessId: c.businessId, type, entityId: c.id, createdAt: { gte: new Date(Date.now() - 86400000) } }
+    });
+    if (existing) continue;
+    await prisma.notification.create({
+      data: {
+        businessId: c.businessId,
+        type,
+        level: isOverdue ? "critical" : "warning",
+        title: isOverdue ? "Overdue payment" : "Customer payment due",
+        message: `${c.name} owes ₹${(balance / 100).toFixed(2)}`,
+        entityType: "customer",
+        entityId: c.id
+      }
+    });
+    created++;
+  }
+
+  // Suppliers we owe
+  const suppliers = await prisma.supplier.findMany({
+    where: { active: true },
+    include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } },
+    take: 500
+  });
+  for (const su of suppliers) {
+    const balance = su.ledger[0]?.balanceAfter ?? su.openingBalance;
+    if (balance <= 0) continue;
+    const isOverdue = await prisma.purchase.findFirst({
+      where: { supplierId: su.id, status: "completed", amountDuePaise: { gt: 0 }, completedAt: { lt: new Date(Date.now() - OVERDUE_AFTER_DAYS * 86400000) } }
+    });
+    const type = isOverdue ? "overdue_payment" : "supplier_due";
+    const existing = await prisma.notification.findFirst({
+      where: { businessId: su.businessId, type, entityId: su.id, createdAt: { gte: new Date(Date.now() - 86400000) } }
+    });
+    if (existing) continue;
+    await prisma.notification.create({
+      data: {
+        businessId: su.businessId,
+        type,
+        level: isOverdue ? "critical" : "warning",
+        title: isOverdue ? "Overdue payable" : "Supplier payment due",
+        message: `We owe ${su.name} ₹${(balance / 100).toFixed(2)}`,
+        entityType: "supplier",
+        entityId: su.id
+      }
+    });
+    created++;
+  }
+  logger.info({ created }, "Due alerts generated");
+}
+
 async function run() {
   logger.info("StockFlow worker started");
-  await generateStockAlerts();
+  await Promise.allSettled([generateStockAlerts(), generateDueAlerts()]);
   setInterval(generateStockAlerts, STOCK_ALERT_INTERVAL_MS);
+  setInterval(generateDueAlerts, STOCK_ALERT_INTERVAL_MS);
 }
 
 run().catch((err) => {
