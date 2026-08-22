@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { requireAuth, requirePermission , requireBusinessId } from "../../middleware/auth.js";
+import { visibleTo } from "./service.js";
 
 export const notificationsRouter: Router = Router();
 notificationsRouter.use(requireAuth, requirePermission("notifications:view"));
@@ -16,7 +17,7 @@ notificationsRouter.get("/", async (req, res, next) => {
       })
       .parse(req.query);
     const where: Record<string, unknown> = {
-      OR: [{ businessId: requireBusinessId(req.auth) }, { userId: req.auth!.userId }]
+      ...visibleTo(req.auth!.userId, requireBusinessId(req.auth))
     };
     if (q.unreadOnly === "true") where.readAt = null;
 
@@ -46,7 +47,7 @@ notificationsRouter.post("/:id/read", async (req, res, next) => {
   try {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
     await prisma.notification.updateMany({
-      where: { id, OR: [{ businessId: requireBusinessId(req.auth) }, { userId: req.auth!.userId }] },
+      where: { id, ...visibleTo(req.auth!.userId, requireBusinessId(req.auth)) },
       data: { readAt: new Date() }
     });
     res.json({ data: { ok: true } });
@@ -58,7 +59,7 @@ notificationsRouter.post("/:id/read", async (req, res, next) => {
 notificationsRouter.post("/read-all", async (req, res, next) => {
   try {
     await prisma.notification.updateMany({
-      where: { OR: [{ businessId: requireBusinessId(req.auth) }, { userId: req.auth!.userId }], readAt: null },
+      where: { ...visibleTo(req.auth!.userId, requireBusinessId(req.auth)), readAt: null },
       data: { readAt: new Date() }
     });
     res.json({ data: { ok: true } });

@@ -1,6 +1,20 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 
+/**
+ * Notification visibility rule:
+ *  - Notifications WITHOUT an actor (userId null) are business-wide alerts
+ *    (low stock, dues, overdue, expiry) and visible to every business user.
+ *  - Notifications WITH an actor (userId set to the triggering user) are
+ *    personal operation events (sale completed, purchase received,
+ *    adjustments, cancellations) and visible only to that user.
+ */
+export function visibleTo(userId: string, businessId: string): { OR: Array<{ businessId: string; userId: null } | { userId: string }> } {
+  return {
+    OR: [{ businessId, userId: null }, { userId }]
+  };
+}
+
 export interface NotifyInput {
   businessId: string;
   userId?: string | null;
