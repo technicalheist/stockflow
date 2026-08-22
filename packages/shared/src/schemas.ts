@@ -340,7 +340,7 @@ export const reportQuerySchema = z.object({
 export const inventoryReportQuerySchema = z.object({
   status: z.enum(["healthy", "low", "out_of_stock", "all"]).default("all"),
   locationId: z.string().optional(),
-  categoryId: z.string().optional
+  categoryId: z.string().optional()
 });
 
 // ---------------------------------------------------------------------------
