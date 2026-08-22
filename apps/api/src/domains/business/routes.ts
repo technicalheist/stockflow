@@ -427,8 +427,103 @@ businessRouter.patch("/email-notifications/:feature", requirePermission("busines
 });
 
 // ---------------------------------------------------------------------------
-// Data export (permission: data:export; sections filtered by the caller's
-// view permissions so lower roles cannot export admin-level data)
+// Data export — streaming. Rows are read and written in chunks so exports of
+// millions of rows keep memory flat and never block the API. Permission model:
+// the caller must hold data:export and each section is filtered by the
+// caller's view permissions.
+// ---------------------------------------------------------------------------
+
+const EXPORT_CHUNK = Number(process.env.EXPORT_CHUNK_SIZE ?? 5000);
+
+async function exportPages<T>(
+  fetchPage: (skip: number, take: number) => Promise<T[]>,
+  onPage: (rows: T[]) => void | Promise<void>
+): Promise<void> {
+  let skip = 0;
+  for (;;) {
+    const page = await fetchPage(skip, EXPORT_CHUNK);
+    if (page.length === 0) break;
+    await onPage(page);
+    skip += page.length;
+  }
+}
+
+async function exportMovementPages(
+  businessId: string,
+  onPage: (rows: Array<Record<string, unknown>>) => void | Promise<void>
+): Promise<void> {
+  let cursorCreatedAt: Date | undefined;
+  let cursorId: string | undefined;
+  for (;;) {
+    const page = await prisma.inventoryMovement.findMany({
+      where: {
+        product: { businessId },
+        ...(cursorCreatedAt
+          ? {
+              OR: [
+                { createdAt: { gt: cursorCreatedAt } },
+                { createdAt: cursorCreatedAt, id: { gt: cursorId } }
+              ]
+            }
+          : {})
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: EXPORT_CHUNK,
+      include: { product: { select: { name: true, sku: true } } }
+    });
+    if (page.length === 0) break;
+    await onPage(page as Array<Record<string, unknown>>);
+    const last = page[page.length - 1]!;
+    cursorCreatedAt = last.createdAt;
+    cursorId = last.id;
+  }
+}
+
+/**
+ * Drain-aware write: pauses while the socket buffer is full so exports of
+ * millions of rows keep memory flat even on slow connections.
+ */
+function writeChunk(res: Response, chunk: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (res.write(chunk)) {
+      resolve();
+    } else {
+      res.once("drain", () => resolve());
+    }
+  });
+}
+
+function csvEscape(value: unknown): string {
+  const str = String(value ?? "");
+  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
+
+function csvLine(rows: Array<Record<string, unknown>>): string {
+  if (rows.length === 0) return "";
+  const headers = Object.keys(rows[0]!);
+  const lines = rows.map((r) => headers.map((h) => csvEscape(r[h])).join(","));
+  return lines.join("\n") + "\n";
+}
+
+/** Stream a JSON array incrementally (valid JSON framing across chunks). */
+async function streamJsonArray(
+  res: Response,
+  fetchPage: (skip: number, take: number) => Promise<unknown[]>,
+  mapRow: (row: unknown) => unknown
+): Promise<void> {
+  await writeChunk(res, "[");
+  let first = true;
+  await exportPages(fetchPage, async (page) => {
+    for (const row of page) {
+      await writeChunk(res, (first ? "" : ",") + JSON.stringify(mapRow(row)));
+      first = false;
+    }
+  });
+  await writeChunk(res, "]");
+}
+
+// ---------------------------------------------------------------------------
+// JSON export
 // ---------------------------------------------------------------------------
 
 async function exportJsonHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -436,77 +531,162 @@ async function exportJsonHandler(req: Request, res: Response, next: NextFunction
     const scope = typeof req.query.scope === "string" && req.query.scope.length > 0 ? req.query.scope : "all";
     const businessId = requireBusinessId(req.auth);
     const perms = req.auth!.permissions;
-    const bundle: Record<string, unknown> = {
-      exportedAt: new Date().toISOString(),
-      businessId,
-      scope
-    };
-
     const want = (key: string) => scope === "all" || scope === key;
-
-    if (want("catalog") && perms.includes("products:view")) {
-      const [products, categories, brands, units, taxRates] = await Promise.all([
-        prisma.product.findMany({ where: { businessId }, include: { balances: true } }),
-        prisma.category.findMany({ where: { businessId } }),
-        prisma.brand.findMany({ where: { businessId } }),
-        prisma.unit.findMany({ where: { businessId } }),
-        prisma.taxRate.findMany({ where: { businessId } })
-      ]);
-      bundle.catalog = { products, categories, brands, units, taxRates };
-    }
-
-    if (want("contacts")) {
-      if (perms.includes("customers:view")) {
-        const customers = await prisma.customer.findMany({
-          where: { businessId },
-          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1000 } }
-        });
-        bundle.customers = customers;
-      }
-      if (perms.includes("suppliers:view")) {
-        const suppliers = await prisma.supplier.findMany({
-          where: { businessId },
-          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1000 } }
-        });
-        bundle.suppliers = suppliers;
-      }
-    }
-
-    if (want("sales") && perms.includes("sales:view")) {
-      const sales = await prisma.sale.findMany({
-        where: { businessId },
-        include: { invoice: true, payments: true, lines: true }
-      });
-      bundle.sales = sales;
-    }
-
-    if (want("purchases") && perms.includes("purchases:view")) {
-      const purchases = await prisma.purchase.findMany({
-        where: { businessId },
-        include: { payments: true, lines: true }
-      });
-      bundle.purchases = purchases;
-    }
-
-    if (want("inventory") && perms.includes("inventory:view")) {
-      const [balances, movements] = await Promise.all([
-        prisma.inventoryBalance.findMany({
-          where: { product: { businessId } }
-        }),
-        prisma.inventoryMovement.findMany({
-          where: { product: { businessId } },
-          orderBy: { createdAt: "asc" }
-        })
-      ]);
-      bundle.inventory = { balances, movements };
-    }
 
     res.setHeader("Content-Type", "application/json");
     res.setHeader(
       "Content-Disposition",
       `attachment; filename="stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.json"`
     );
-    res.json({ data: bundle });
+    res.flushHeaders();
+    await writeChunk(res, '{"data":{');
+    let needComma = false;
+    const key = async (name: string): Promise<void> => {
+      await writeChunk(res, (needComma ? "," : "") + JSON.stringify(name) + ":");
+      needComma = true;
+    };
+    const obj = async (value: unknown): Promise<void> => {
+      await writeChunk(res, JSON.stringify(value));
+    };
+
+    await key("exportedAt");
+    await obj(new Date().toISOString());
+    await key("businessId");
+    await obj(businessId);
+    await key("scope");
+    await obj(scope);
+
+    if (want("catalog") && perms.includes("products:view")) {
+      await key("catalog");
+      await writeChunk(res, "{");
+      let catalogComma = false;
+      const ckey = async (name: string): Promise<void> => {
+        await writeChunk(res, (catalogComma ? "," : "") + JSON.stringify(name) + ":");
+        catalogComma = true;
+      };
+
+      await ckey("products");
+      await streamJsonArray(
+        res,
+        (skip, take) =>
+          prisma.product.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { category: true, brand: true, unit: true, taxRate: true, balances: true }
+          }),
+        (row) => row
+      );
+
+      await ckey("categories");
+      await obj(await prisma.category.findMany({ where: { businessId } }));
+      await ckey("brands");
+      await obj(await prisma.brand.findMany({ where: { businessId } }));
+      await ckey("units");
+      await obj(await prisma.unit.findMany({ where: { businessId } }));
+      await ckey("taxRates");
+      await obj(await prisma.taxRate.findMany({ where: { businessId } }));
+
+      await writeChunk(res, "}");
+    }
+
+    if (want("contacts")) {
+      if (perms.includes("customers:view")) {
+        await key("customers");
+        await streamJsonArray(
+          res,
+          (skip, take) =>
+            prisma.customer.findMany({
+              where: { businessId },
+              skip,
+              take,
+              include: { ledger: { orderBy: { createdAt: "desc" }, take: 1000 } }
+            }),
+          (row) => row
+        );
+      }
+      if (perms.includes("suppliers:view")) {
+        await key("suppliers");
+        await streamJsonArray(
+          res,
+          (skip, take) =>
+            prisma.supplier.findMany({
+              where: { businessId },
+              skip,
+              take,
+              include: { ledger: { orderBy: { createdAt: "desc" }, take: 1000 } }
+            }),
+          (row) => row
+        );
+      }
+    }
+
+    if (want("sales") && perms.includes("sales:view")) {
+      await key("sales");
+      await streamJsonArray(
+        res,
+        (skip, take) =>
+          prisma.sale.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { invoice: true, payments: true, lines: true }
+          }),
+        (row) => row
+      );
+    }
+
+    if (want("purchases") && perms.includes("purchases:view")) {
+      await key("purchases");
+      await streamJsonArray(
+        res,
+        (skip, take) =>
+          prisma.purchase.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { payments: true, lines: true }
+          }),
+        (row) => row
+      );
+    }
+
+    if (want("inventory") && perms.includes("inventory:view")) {
+      await key("inventory");
+      await writeChunk(res, "{");
+      let invComma = false;
+      const ikey = async (name: string): Promise<void> => {
+        await writeChunk(res, (invComma ? "," : "") + JSON.stringify(name) + ":");
+        invComma = true;
+      };
+      await ikey("balances");
+      await streamJsonArray(
+        res,
+        (skip, take) =>
+          prisma.inventoryBalance.findMany({
+            where: { product: { businessId } },
+            skip,
+            take
+          }),
+        (row) => row
+      );
+      await ikey("movements");
+      await streamJsonArray(
+        res,
+        (skip, take) =>
+          prisma.inventoryMovement.findMany({
+            where: { product: { businessId } },
+            skip,
+            take,
+            orderBy: { createdAt: "asc" }
+          }),
+        (row) => row
+      );
+      await writeChunk(res, "}");
+    }
+
+    await writeChunk(res, "}}");
+    res.end();
   } catch (err) {
     next(err);
   }
@@ -516,189 +696,227 @@ businessRouter.get("/export", requirePermission("data:export"), exportJsonHandle
 businessRouter.get("/export/json", requirePermission("data:export"), exportJsonHandler);
 
 // ---------------------------------------------------------------------------
-// Data export — CSV (Excel-friendly). Same permission model as the JSON export.
+// CSV export (streamed)
 // ---------------------------------------------------------------------------
-
-function toCsv(rows: Array<Record<string, unknown>>): string {
-  if (rows.length === 0) return "";
-  const headers = Object.keys(rows[0]!);
-  const escape = (v: unknown) => {
-    const str = String(v ?? "");
-    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-  };
-  return [headers.join(","), ...rows.map((r) => headers.map((h) => escape(r[h])).join(","))].join("\n");
-}
 
 businessRouter.get("/export/csv", requirePermission("data:export"), async (req, res, next) => {
   try {
     const scope = typeof req.query.scope === "string" && req.query.scope.length > 0 ? req.query.scope : "all";
     const businessId = requireBusinessId(req.auth);
     const perms = req.auth!.permissions;
-    const parts: string[] = [];
     const want = (key: string) => scope === "all" || scope === key;
-
-    if (want("catalog") && perms.includes("products:view")) {
-      const products = await prisma.product.findMany({
-        where: { businessId },
-        include: { category: true, brand: true, unit: true, taxRate: true, balances: true }
-      });
-      parts.push("## Products");
-      parts.push(
-        toCsv(
-          products.map((p) => ({
-            name: p.name,
-            sku: p.sku,
-            barcode: p.barcode ?? "",
-            category: p.category?.name ?? "",
-            brand: p.brand?.name ?? "",
-            unit: p.unit?.name ?? "",
-            selling_price: p.sellingPrice,
-            purchase_price: p.purchasePrice,
-            mrp: p.mrp,
-            gst_rate: p.taxRate?.rate ?? 0,
-            hsn: p.hsnCode ?? "",
-            stock: p.balances.reduce((s, b) => s + b.quantity, 0) / 10000,
-            status: p.active ? "active" : "inactive"
-          }))
-        )
-      );
-    }
-
-    if (want("contacts")) {
-      if (perms.includes("customers:view")) {
-        const customers = await prisma.customer.findMany({
-          where: { businessId },
-          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
-        });
-        parts.push("## Customers");
-        parts.push(
-          toCsv(
-            customers.map((c) => ({
-              name: c.name,
-              mobile: c.mobile ?? "",
-              email: c.email ?? "",
-              gstin: c.gstin ?? "",
-              type: c.type,
-              balance: (c.ledger[0]?.balanceAfter ?? c.openingBalance) / 100,
-              active: c.active
-            }))
-          )
-        );
-      }
-      if (perms.includes("suppliers:view")) {
-        const suppliers = await prisma.supplier.findMany({
-          where: { businessId },
-          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
-        });
-        parts.push("## Suppliers");
-        parts.push(
-          toCsv(
-            suppliers.map((s) => ({
-              name: s.name,
-              contact_person: s.contactPerson ?? "",
-              mobile: s.mobile ?? "",
-              email: s.email ?? "",
-              gstin: s.gstin ?? "",
-              balance: (s.ledger[0]?.balanceAfter ?? s.openingBalance) / 100,
-              active: s.active
-            }))
-          )
-        );
-      }
-    }
-
-    if (want("sales") && perms.includes("sales:view")) {
-      const sales = await prisma.sale.findMany({
-        where: { businessId },
-        include: { invoice: true, customer: true }
-      });
-      parts.push("## Sales");
-      parts.push(
-        toCsv(
-          sales.map((s) => ({
-            invoice: s.invoice?.number ?? "",
-            date: s.createdAt.toISOString().slice(0, 10),
-            customer: s.customer?.name ?? "Walk-in",
-            total: s.totalPaise / 100,
-            paid: s.amountPaidPaise / 100,
-            due: s.amountDuePaise / 100,
-            status: s.status
-          }))
-        )
-      );
-    }
-
-    if (want("purchases") && perms.includes("purchases:view")) {
-      const purchases = await prisma.purchase.findMany({
-        where: { businessId },
-        include: { supplier: true }
-      });
-      parts.push("## Purchases");
-      parts.push(
-        toCsv(
-          purchases.map((p) => ({
-            date: p.createdAt.toISOString().slice(0, 10),
-            supplier: p.supplier.name,
-            total: p.totalPaise / 100,
-            paid: p.amountPaidPaise / 100,
-            due: p.amountDuePaise / 100,
-            status: p.status
-          }))
-        )
-      );
-    }
-
-    if (want("inventory") && perms.includes("inventory:view")) {
-      const balances = await prisma.inventoryBalance.findMany({
-        where: { product: { businessId } },
-        include: { product: { select: { name: true, sku: true } }, location: { select: { name: true } } }
-      });
-      parts.push("## Inventory balances");
-      parts.push(
-        toCsv(
-          balances.map((b) => ({
-            product: b.product.name,
-            sku: b.product.sku,
-            location: b.location.name,
-            quantity: b.quantity / 10000
-          }))
-        )
-      );
-      const movements = await prisma.inventoryMovement.findMany({
-        where: { product: { businessId } },
-        orderBy: { createdAt: "asc" },
-        include: { product: { select: { name: true, sku: true } } }
-      });
-      parts.push("## Stock movements");
-      parts.push(
-        toCsv(
-          movements.map((m) => ({
-            date: m.createdAt.toISOString().slice(0, 10),
-            product: m.product.name,
-            sku: m.product.sku,
-            type: m.type,
-            quantity_delta: m.quantityDelta / 10000,
-            balance_before: m.balanceBefore / 10000,
-            balance_after: m.balanceAfter / 10000,
-            reference: m.referenceNumber ?? ""
-          }))
-        )
-      );
-    }
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader(
       "Content-Disposition",
       `attachment; filename="stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.csv"`
     );
-    res.send(parts.join("\n\n") + "\n");
+    res.flushHeaders();
+
+    if (want("catalog") && perms.includes("products:view")) {
+      res.write("## Products\n");
+      await exportPages(
+        (skip, take) =>
+          prisma.product.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { category: true, brand: true, unit: true, taxRate: true, balances: true }
+          }),
+        (page) => {
+          res.write(
+            csvLine(
+              page.map((p) => ({
+                name: p.name,
+                sku: p.sku,
+                barcode: p.barcode ?? "",
+                category: p.category?.name ?? "",
+                brand: p.brand?.name ?? "",
+                unit: p.unit?.name ?? "",
+                selling_price: p.sellingPrice,
+                purchase_price: p.purchasePrice,
+                mrp: p.mrp,
+                gst_rate: p.taxRate?.rate ?? 0,
+                hsn: p.hsnCode ?? "",
+                stock: p.balances.reduce((sum, b) => sum + b.quantity, 0) / 10000,
+                status: p.active ? "active" : "inactive"
+              }))
+            )
+          );
+        }
+      );
+      res.write("\n");
+    }
+
+    if (want("contacts")) {
+      if (perms.includes("customers:view")) {
+        res.write("## Customers\n");
+        await exportPages(
+          (skip, take) =>
+            prisma.customer.findMany({
+              where: { businessId },
+              skip,
+              take,
+              include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
+            }),
+          (page) => {
+            res.write(
+              csvLine(
+                page.map((c) => ({
+                  name: c.name,
+                  mobile: c.mobile ?? "",
+                  email: c.email ?? "",
+                  gstin: c.gstin ?? "",
+                  type: c.type,
+                  balance: (c.ledger[0]?.balanceAfter ?? c.openingBalance) / 100,
+                  active: c.active
+                }))
+              )
+            );
+          }
+        );
+        res.write("\n");
+      }
+      if (perms.includes("suppliers:view")) {
+        res.write("## Suppliers\n");
+        await exportPages(
+          (skip, take) =>
+            prisma.supplier.findMany({
+              where: { businessId },
+              skip,
+              take,
+              include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
+            }),
+          (page) => {
+            res.write(
+              csvLine(
+                page.map((su) => ({
+                  name: su.name,
+                  contact_person: su.contactPerson ?? "",
+                  mobile: su.mobile ?? "",
+                  email: su.email ?? "",
+                  gstin: su.gstin ?? "",
+                  balance: (su.ledger[0]?.balanceAfter ?? su.openingBalance) / 100,
+                  active: su.active
+                }))
+              )
+            );
+          }
+        );
+        res.write("\n");
+      }
+    }
+
+    if (want("sales") && perms.includes("sales:view")) {
+      res.write("## Sales\n");
+      await exportPages(
+        (skip, take) =>
+          prisma.sale.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { invoice: true, customer: true }
+          }),
+        (page) => {
+          res.write(
+            csvLine(
+              page.map((sa) => ({
+                invoice: sa.invoice?.number ?? "",
+                date: sa.createdAt.toISOString().slice(0, 10),
+                customer: sa.customer?.name ?? "Walk-in",
+                total: sa.totalPaise / 100,
+                paid: sa.amountPaidPaise / 100,
+                due: sa.amountDuePaise / 100,
+                status: sa.status
+              }))
+            )
+          );
+        }
+      );
+      res.write("\n");
+    }
+
+    if (want("purchases") && perms.includes("purchases:view")) {
+      res.write("## Purchases\n");
+      await exportPages(
+        (skip, take) =>
+          prisma.purchase.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { supplier: true }
+          }),
+        (page) => {
+          res.write(
+            csvLine(
+              page.map((p) => ({
+                date: p.createdAt.toISOString().slice(0, 10),
+                supplier: p.supplier.name,
+                total: p.totalPaise / 100,
+                paid: p.amountPaidPaise / 100,
+                due: p.amountDuePaise / 100,
+                status: p.status
+              }))
+            )
+          );
+        }
+      );
+      res.write("\n");
+    }
+
+    if (want("inventory") && perms.includes("inventory:view")) {
+      res.write("## Inventory balances\n");
+      await exportPages(
+        (skip, take) =>
+          prisma.inventoryBalance.findMany({
+            where: { product: { businessId } },
+            skip,
+            take,
+            include: { product: { select: { name: true, sku: true } }, location: { select: { name: true } } }
+          }),
+        (page) => {
+          res.write(
+            csvLine(
+              page.map((b) => ({
+                product: b.product.name,
+                sku: b.product.sku,
+                location: b.location.name,
+                quantity: b.quantity / 10000
+              }))
+            )
+          );
+        }
+      );
+      res.write("\n");
+
+      res.write("## Stock movements\n");
+      await exportMovementPages(businessId, (page) => {
+        res.write(
+          csvLine(
+            page.map((m) => ({
+              date: (m.createdAt as Date).toISOString().slice(0, 10),
+              product: (m.product as { name: string }).name,
+              sku: (m.product as { name: string; sku: string }).sku,
+              type: m.type,
+              quantity_delta: (m.quantityDelta as number) / 10000,
+              balance_before: (m.balanceBefore as number) / 10000,
+              balance_after: (m.balanceAfter as number) / 10000,
+              reference: (m.referenceNumber as string | null) ?? ""
+            }))
+          )
+        );
+      });
+      res.write("\n");
+    }
+
+    res.end();
   } catch (err) {
     next(err);
   }
 });
 
 // ---------------------------------------------------------------------------
-// Data export — Excel (.xlsx). Same permission model as the JSON export.
+// Excel (.xlsx) export — streamed with the ExcelJS streaming writer
 // ---------------------------------------------------------------------------
 
 businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req, res, next) => {
@@ -708,24 +926,23 @@ businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req,
     const perms = req.auth!.permissions;
     const want = (key: string) => scope === "all" || scope === key;
 
-    const workbook = new ExcelJS.Workbook();
-    const styleHeader = (ws: ExcelJS.Worksheet) => {
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.xlsx"`
+    );
+    res.flushHeaders();
+
+    const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res });
+    const styleHeader = (ws: ExcelJS.Worksheet, columns: Array<{ header: string; key: string }>) => {
+      ws.columns = columns;
       ws.getRow(1).font = { bold: true };
       ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBEAFE" } };
-      ws.columns.forEach((col) => {
-        if (col.header) {
-          col.width = Math.min(40, Math.max(12, String(col.header).length + 6));
-        }
-      });
     };
 
     if (want("catalog") && perms.includes("products:view")) {
-      const products = await prisma.product.findMany({
-        where: { businessId },
-        include: { category: true, brand: true, unit: true, taxRate: true, balances: true }
-      });
       const ws = workbook.addWorksheet("Products");
-      ws.columns = [
+      styleHeader(ws, [
         { header: "Name", key: "name" },
         { header: "SKU", key: "sku" },
         { header: "Barcode", key: "barcode" },
@@ -739,35 +956,42 @@ businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req,
         { header: "HSN", key: "hsn" },
         { header: "Stock", key: "stock" },
         { header: "Status", key: "status" }
-      ];
-      products.forEach((p) =>
-        ws.addRow({
-          name: p.name,
-          sku: p.sku,
-          barcode: p.barcode ?? "",
-          category: p.category?.name ?? "",
-          brand: p.brand?.name ?? "",
-          unit: p.unit?.name ?? "",
-          selling_price: p.sellingPrice / 100,
-          purchase_price: p.purchasePrice / 100,
-          mrp: p.mrp / 100,
-          gst_rate: p.taxRate?.rate ?? 0,
-          hsn: p.hsnCode ?? "",
-          stock: p.balances.reduce((sum, b) => sum + b.quantity, 0) / 10000,
-          status: p.active ? "active" : "inactive"
-        })
+      ]);
+      await exportPages(
+        (skip, take) =>
+          prisma.product.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { category: true, brand: true, unit: true, taxRate: true, balances: true }
+          }),
+        (page) => {
+          page.forEach((p) =>
+            ws.addRow({
+              name: p.name,
+              sku: p.sku,
+              barcode: p.barcode ?? "",
+              category: p.category?.name ?? "",
+              brand: p.brand?.name ?? "",
+              unit: p.unit?.name ?? "",
+              selling_price: p.sellingPrice / 100,
+              purchase_price: p.purchasePrice / 100,
+              mrp: p.mrp / 100,
+              gst_rate: p.taxRate?.rate ?? 0,
+              hsn: p.hsnCode ?? "",
+              stock: p.balances.reduce((sum, b) => sum + b.quantity, 0) / 10000,
+              status: p.active ? "active" : "inactive"
+            })
+          );
+        }
       );
-      styleHeader(ws);
+      await ws.commit();
     }
 
     if (want("contacts")) {
       if (perms.includes("customers:view")) {
-        const customers = await prisma.customer.findMany({
-          where: { businessId },
-          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
-        });
         const ws = workbook.addWorksheet("Customers");
-        ws.columns = [
+        styleHeader(ws, [
           { header: "Name", key: "name" },
           { header: "Mobile", key: "mobile" },
           { header: "Email", key: "email" },
@@ -775,27 +999,34 @@ businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req,
           { header: "Type", key: "type" },
           { header: "Balance", key: "balance" },
           { header: "Active", key: "active" }
-        ];
-        customers.forEach((c) =>
-          ws.addRow({
-            name: c.name,
-            mobile: c.mobile ?? "",
-            email: c.email ?? "",
-            gstin: c.gstin ?? "",
-            type: c.type,
-            balance: (c.ledger[0]?.balanceAfter ?? c.openingBalance) / 100,
-            active: c.active ? "yes" : "no"
-          })
+        ]);
+        await exportPages(
+          (skip, take) =>
+            prisma.customer.findMany({
+              where: { businessId },
+              skip,
+              take,
+              include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
+            }),
+          (page) => {
+            page.forEach((c) =>
+              ws.addRow({
+                name: c.name,
+                mobile: c.mobile ?? "",
+                email: c.email ?? "",
+                gstin: c.gstin ?? "",
+                type: c.type,
+                balance: (c.ledger[0]?.balanceAfter ?? c.openingBalance) / 100,
+                active: c.active ? "yes" : "no"
+              })
+            );
+          }
         );
-        styleHeader(ws);
+        await ws.commit();
       }
       if (perms.includes("suppliers:view")) {
-        const suppliers = await prisma.supplier.findMany({
-          where: { businessId },
-          include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
-        });
         const ws = workbook.addWorksheet("Suppliers");
-        ws.columns = [
+        styleHeader(ws, [
           { header: "Name", key: "name" },
           { header: "Contact person", key: "contact" },
           { header: "Mobile", key: "mobile" },
@@ -803,29 +1034,36 @@ businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req,
           { header: "GSTIN", key: "gstin" },
           { header: "Balance", key: "balance" },
           { header: "Active", key: "active" }
-        ];
-        suppliers.forEach((su) =>
-          ws.addRow({
-            name: su.name,
-            contact: su.contactPerson ?? "",
-            mobile: su.mobile ?? "",
-            email: su.email ?? "",
-            gstin: su.gstin ?? "",
-            balance: (su.ledger[0]?.balanceAfter ?? su.openingBalance) / 100,
-            active: su.active ? "yes" : "no"
-          })
+        ]);
+        await exportPages(
+          (skip, take) =>
+            prisma.supplier.findMany({
+              where: { businessId },
+              skip,
+              take,
+              include: { ledger: { orderBy: { createdAt: "desc" }, take: 1 } }
+            }),
+          (page) => {
+            page.forEach((su) =>
+              ws.addRow({
+                name: su.name,
+                contact: su.contactPerson ?? "",
+                mobile: su.mobile ?? "",
+                email: su.email ?? "",
+                gstin: su.gstin ?? "",
+                balance: (su.ledger[0]?.balanceAfter ?? su.openingBalance) / 100,
+                active: su.active ? "yes" : "no"
+              })
+            );
+          }
         );
-        styleHeader(ws);
+        await ws.commit();
       }
     }
 
     if (want("sales") && perms.includes("sales:view")) {
-      const sales = await prisma.sale.findMany({
-        where: { businessId },
-        include: { invoice: true, customer: true }
-      });
       const ws = workbook.addWorksheet("Sales");
-      ws.columns = [
+      styleHeader(ws, [
         { header: "Invoice", key: "invoice" },
         { header: "Date", key: "date" },
         { header: "Customer", key: "customer" },
@@ -833,72 +1071,97 @@ businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req,
         { header: "Paid", key: "paid" },
         { header: "Due", key: "due" },
         { header: "Status", key: "status" }
-      ];
-      sales.forEach((sa) =>
-        ws.addRow({
-          invoice: sa.invoice?.number ?? "",
-          date: sa.createdAt.toISOString().slice(0, 10),
-          customer: sa.customer?.name ?? "Walk-in",
-          total: sa.totalPaise / 100,
-          paid: sa.amountPaidPaise / 100,
-          due: sa.amountDuePaise / 100,
-          status: sa.status
-        })
+      ]);
+      await exportPages(
+        (skip, take) =>
+          prisma.sale.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { invoice: true, customer: true }
+          }),
+        (page) => {
+          page.forEach((sa) =>
+            ws.addRow({
+              invoice: sa.invoice?.number ?? "",
+              date: sa.createdAt.toISOString().slice(0, 10),
+              customer: sa.customer?.name ?? "Walk-in",
+              total: sa.totalPaise / 100,
+              paid: sa.amountPaidPaise / 100,
+              due: sa.amountDuePaise / 100,
+              status: sa.status
+            })
+          );
+        }
       );
-      styleHeader(ws);
+      await ws.commit();
     }
 
     if (want("purchases") && perms.includes("purchases:view")) {
-      const purchases = await prisma.purchase.findMany({
-        where: { businessId },
-        include: { supplier: true }
-      });
       const ws = workbook.addWorksheet("Purchases");
-      ws.columns = [
+      styleHeader(ws, [
         { header: "Date", key: "date" },
         { header: "Supplier", key: "supplier" },
         { header: "Total", key: "total" },
         { header: "Paid", key: "paid" },
         { header: "Due", key: "due" },
         { header: "Status", key: "status" }
-      ];
-      purchases.forEach((p) =>
-        ws.addRow({
-          date: p.createdAt.toISOString().slice(0, 10),
-          supplier: p.supplier.name,
-          total: p.totalPaise / 100,
-          paid: p.amountPaidPaise / 100,
-          due: p.amountDuePaise / 100,
-          status: p.status
-        })
+      ]);
+      await exportPages(
+        (skip, take) =>
+          prisma.purchase.findMany({
+            where: { businessId },
+            skip,
+            take,
+            include: { supplier: true }
+          }),
+        (page) => {
+          page.forEach((p) =>
+            ws.addRow({
+              date: p.createdAt.toISOString().slice(0, 10),
+              supplier: p.supplier.name,
+              total: p.totalPaise / 100,
+              paid: p.amountPaidPaise / 100,
+              due: p.amountDuePaise / 100,
+              status: p.status
+            })
+          );
+        }
       );
-      styleHeader(ws);
+      await ws.commit();
     }
 
     if (want("inventory") && perms.includes("inventory:view")) {
-      const balances = await prisma.inventoryBalance.findMany({
-        where: { product: { businessId } },
-        include: { product: { select: { name: true, sku: true } }, location: { select: { name: true } } }
-      });
       const ws = workbook.addWorksheet("Inventory balances");
-      ws.columns = [
+      styleHeader(ws, [
         { header: "Product", key: "product" },
         { header: "SKU", key: "sku" },
         { header: "Location", key: "location" },
         { header: "Quantity", key: "quantity" }
-      ];
-      balances.forEach((b) =>
-        ws.addRow({ product: b.product.name, sku: b.product.sku, location: b.location.name, quantity: b.quantity / 10000 })
+      ]);
+      await exportPages(
+        (skip, take) =>
+          prisma.inventoryBalance.findMany({
+            where: { product: { businessId } },
+            skip,
+            take,
+            include: { product: { select: { name: true, sku: true } }, location: { select: { name: true } } }
+          }),
+        (page) => {
+          page.forEach((b) =>
+            ws.addRow({
+              product: b.product.name,
+              sku: b.product.sku,
+              location: b.location.name,
+              quantity: b.quantity / 10000
+            })
+          );
+        }
       );
-      styleHeader(ws);
+      await ws.commit();
 
-      const movements = await prisma.inventoryMovement.findMany({
-        where: { product: { businessId } },
-        orderBy: { createdAt: "asc" },
-        include: { product: { select: { name: true, sku: true } } }
-      });
       const ws2 = workbook.addWorksheet("Stock movements");
-      ws2.columns = [
+      styleHeader(ws2, [
         { header: "Date", key: "date" },
         { header: "Product", key: "product" },
         { header: "SKU", key: "sku" },
@@ -907,28 +1170,25 @@ businessRouter.get("/export/xlsx", requirePermission("data:export"), async (req,
         { header: "Balance before", key: "before" },
         { header: "Balance after", key: "after" },
         { header: "Reference", key: "reference" }
-      ];
-      movements.forEach((m) =>
-        ws2.addRow({
-          date: m.createdAt.toISOString().slice(0, 10),
-          product: m.product.name,
-          sku: m.product.sku,
-          type: m.type,
-          delta: m.quantityDelta / 10000,
-          before: m.balanceBefore / 10000,
-          after: m.balanceAfter / 10000,
-          reference: m.referenceNumber ?? ""
-        })
-      );
-      styleHeader(ws2);
+      ]);
+      await exportMovementPages(businessId, (page) => {
+        page.forEach((m) =>
+          ws2.addRow({
+            date: (m.createdAt as Date).toISOString().slice(0, 10),
+            product: (m.product as { name: string }).name,
+            sku: (m.product as { name: string; sku: string }).sku,
+            type: m.type,
+            delta: (m.quantityDelta as number) / 10000,
+            before: (m.balanceBefore as number) / 10000,
+            after: (m.balanceAfter as number) / 10000,
+            reference: (m.referenceNumber as string | null) ?? ""
+          })
+        );
+      });
+      await ws2.commit();
     }
 
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="stockflow-export-${scope}-${new Date().toISOString().slice(0, 10)}.xlsx"`
-    );
-    await workbook.xlsx.write(res);
+    await workbook.commit();
     res.end();
   } catch (err) {
     next(err);

@@ -18,7 +18,8 @@ export default defineConfig({
       JWT_ACCESS_SECRET: "test-access-secret-min-16-chars",
       JWT_REFRESH_SECRET: "test-refresh-secret-min-16-chars",
       CORS_ORIGIN: "http://localhost:5173",
-      LOG_LEVEL: "silent"
+      LOG_LEVEL: "silent",
+      EXPORT_CHUNK_SIZE: "50"
     }
   }
 });

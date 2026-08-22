@@ -328,3 +328,101 @@ describe("personal notes", () => {
     expect(res.status).toBe(404);
   });
 });
+describe("streaming exports (multi-chunk)", () => {
+  let app: Express;
+  let fixture: Fixture;
+  let cookies: string;
+
+  beforeAll(async () => {
+    await resetDb();
+    app = createApp();
+    fixture = await createBusinessFixture();
+    const { hashPassword } = await import("../../lib/auth.js");
+    await prisma.user.update({
+      where: { id: fixture.adminUserId },
+      data: { passwordHash: await hashPassword("password123") }
+    });
+    const login = await request(app).post("/api/auth/login").send({
+      email: (await prisma.user.findUnique({ where: { id: fixture.adminUserId } }))!.email,
+      password: "password123"
+    });
+    cookies = (login.headers["set-cookie"] as unknown as string[]).join("; ");
+  });
+
+  beforeEach(async () => {
+    await prisma.product.deleteMany();
+    await prisma.inventoryMovement.deleteMany();
+  });
+
+  it("assembles valid JSON across many chunks", async () => {
+    // 120 products -> 3 chunks at EXPORT_CHUNK_SIZE=50
+    const unitId = fixture.unitId;
+    await prisma.product.createMany({
+      data: Array.from({ length: 120 }, (_, i) => ({
+        businessId: fixture.businessId,
+        name: `Chunk Product ${i}`,
+        sku: `CHUNK-${i}`,
+        unitId
+      }))
+    });
+
+    const res = await request(app).get("/api/business/export/json?scope=catalog").set("Cookie", cookies);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("application/json");
+    const parsed = JSON.parse(res.text);
+    expect(parsed.data.catalog.products).toHaveLength(120);
+  });
+
+  it("streams CSV rows across chunks", async () => {
+    const unitId = fixture.unitId;
+    await prisma.product.createMany({
+      data: Array.from({ length: 120 }, (_, i) => ({
+        businessId: fixture.businessId,
+        name: `Csv Product ${i}`,
+        sku: `CSV-${i}`,
+        unitId
+      }))
+    });
+
+    const res = await request(app).get("/api/business/export/csv?scope=catalog").set("Cookie", cookies);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/csv");
+    const lines = res.text.split("\n").filter((l) => l.length > 0);
+    // 1 header + 120 rows (product lines have 13 columns)
+    expect(lines).toHaveLength(1 + 120);
+    expect(lines[1]!.startsWith("Csv Product")).toBe(true);
+  });
+
+  it("streams a valid xlsx workbook", async () => {
+    const unitId = fixture.unitId;
+    await prisma.product.createMany({
+      data: Array.from({ length: 120 }, (_, i) => ({
+        businessId: fixture.businessId,
+        name: `Xlsx Product ${i}`,
+        sku: `XLSX-${i}`,
+        unitId
+      }))
+    });
+
+    const res = await request(app).get("/api/business/export/xlsx?scope=catalog").set("Cookie", cookies);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("spreadsheetml");
+    expect(res.headers["content-length"]).toBeUndefined(); // streamed, no fixed length
+
+    // Capture the streamed binary in-process (supertest custom parser)
+    const raw = await request(app)
+      .get("/api/business/export/xlsx?scope=catalog")
+      .set("Cookie", cookies)
+      .buffer(true)
+      .parse(((res: import("http").IncomingMessage, cb: (err: Error | null, body: Buffer) => void) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      }) as never);
+    expect(raw.status).toBe(200);
+    const buf = raw.body as Buffer;
+    // ZIP magic bytes (PK\x03\x04)
+    expect(buf.subarray(0, 2).toString()).toBe("PK");
+    expect(buf.length).toBeGreaterThan(2000);
+  });
+});
