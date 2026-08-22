@@ -260,3 +260,33 @@ businessRouter.post("/invoice-series", requirePermission("business:settings"), a
     next(err);
   }
 });
+
+businessRouter.patch("/invoice-series/:id", requirePermission("business:settings"), async (req, res, next) => {
+  try {
+    const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    const input = z
+      .object({
+        name: z.string().trim().min(1).max(100).optional(),
+        prefix: z.string().trim().min(1).max(20).optional(),
+        padding: z.coerce.number().int().min(1).max(10).optional(),
+        active: z.boolean().optional()
+      })
+      .parse(req.body);
+    const series = await prisma.invoiceSeries.findFirst({
+      where: { id, businessId: requireBusinessId(req.auth) }
+    });
+    if (!series) throw new NotFoundError("Invoice series not found");
+    const updated = await prisma.invoiceSeries.update({
+      where: { id },
+      data: {
+        name: input.name ?? series.name,
+        prefix: input.prefix ?? series.prefix,
+        padding: input.padding ?? series.padding,
+        active: input.active ?? series.active
+      }
+    });
+    res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});

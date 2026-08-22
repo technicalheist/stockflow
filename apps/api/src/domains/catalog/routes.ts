@@ -102,6 +102,8 @@ catalogRouter.delete(
       const { id } = idParam.parse(req.params);
       const item = await prisma.category.findFirst({ where: { id, businessId: requireBusinessId(req.auth) } });
       if (!item) throw new NotFoundError("Category not found");
+      const inUse = await prisma.product.count({ where: { categoryId: id } });
+      if (inUse > 0) throw new ConflictError(`Cannot delete: ${inUse} product(s) are in this category`);
       await prisma.category.delete({ where: { id } });
       await writeAudit({
         businessId: requireBusinessId(req.auth),
@@ -167,6 +169,8 @@ catalogRouter.delete("/brands/:id", requirePermission("products:delete"), async 
     const { id } = idParam.parse(req.params);
     const item = await prisma.brand.findFirst({ where: { id, businessId: requireBusinessId(req.auth) } });
     if (!item) throw new NotFoundError("Brand not found");
+    const inUse = await prisma.product.count({ where: { brandId: id } });
+    if (inUse > 0) throw new ConflictError(`Cannot delete: ${inUse} product(s) reference this brand`);
     await prisma.brand.delete({ where: { id } });
     res.json({ data: { deleted: true } });
   } catch (err) {
@@ -199,6 +203,41 @@ catalogRouter.post("/units", requirePermission("products:create"), async (req, r
       data: { businessId: requireBusinessId(req.auth)!, name: input.name, shortName: input.shortName }
     });
     res.status(201).json({ data: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+catalogRouter.patch("/units/:id", requirePermission("products:update"), async (req, res, next) => {
+  try {
+    const { id } = idParam.parse(req.params);
+    const input = z
+      .object({
+        name: z.string().trim().min(1).max(50).optional(),
+        shortName: z.string().trim().min(1).max(10).optional()
+      })
+      .parse(req.body);
+    const item = await prisma.unit.findFirst({ where: { id, businessId: requireBusinessId(req.auth) } });
+    if (!item) throw new NotFoundError("Unit not found");
+    const updated = await prisma.unit.update({
+      where: { id },
+      data: { name: input.name ?? item.name, shortName: input.shortName ?? item.shortName }
+    });
+    res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+catalogRouter.delete("/units/:id", requirePermission("products:delete"), async (req, res, next) => {
+  try {
+    const { id } = idParam.parse(req.params);
+    const item = await prisma.unit.findFirst({ where: { id, businessId: requireBusinessId(req.auth) } });
+    if (!item) throw new NotFoundError("Unit not found");
+    const inUse = await prisma.product.count({ where: { unitId: id } });
+    if (inUse > 0) throw new ConflictError(`Cannot delete: ${inUse} product(s) use this unit`);
+    await prisma.unit.delete({ where: { id } });
+    res.json({ data: { deleted: true } });
   } catch (err) {
     next(err);
   }
@@ -246,6 +285,61 @@ catalogRouter.post("/tax-rates", requirePermission("tax:manage"), async (req, re
       }
     });
     res.status(201).json({ data: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+catalogRouter.patch("/tax-rates/:id", requirePermission("tax:manage"), async (req, res, next) => {
+  try {
+    const { id } = idParam.parse(req.params);
+    const input = z
+      .object({
+        name: z.string().trim().min(1).max(100).optional(),
+        rate: z.coerce.number().min(0).max(100).optional(),
+        type: z.enum(["cgst_sgst", "igst", "none"]).optional(),
+        isDefault: z.boolean().optional(),
+        active: z.boolean().optional()
+      })
+      .parse(req.body);
+    const businessId = requireBusinessId(req.auth);
+    const item = await prisma.taxRate.findFirst({ where: { id, businessId } });
+    if (!item) throw new NotFoundError("Tax rate not found");
+    if (input.isDefault === true) {
+      await prisma.taxRate.updateMany({ where: { businessId }, data: { isDefault: false } });
+    }
+    const updated = await prisma.taxRate.update({
+      where: { id },
+      data: {
+        name: input.name ?? item.name,
+        rate: input.rate ?? item.rate,
+        type: input.type ?? item.type,
+        isDefault: input.isDefault ?? item.isDefault,
+        active: input.active ?? item.active
+      }
+    });
+    res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+catalogRouter.delete("/tax-rates/:id", requirePermission("tax:manage"), async (req, res, next) => {
+  try {
+    const { id } = idParam.parse(req.params);
+    const businessId = requireBusinessId(req.auth);
+    const item = await prisma.taxRate.findFirst({ where: { id, businessId } });
+    if (!item) throw new NotFoundError("Tax rate not found");
+    const inUse = await prisma.product.count({ where: { taxRateId: id } });
+    if (inUse > 0) throw new ConflictError(`Cannot delete: ${inUse} product(s) use this tax rate`);
+    await prisma.taxRate.delete({ where: { id } });
+    if (item.isDefault) {
+      const fallback = await prisma.taxRate.findFirst({ where: { businessId } });
+      if (fallback) {
+        await prisma.taxRate.update({ where: { id: fallback.id }, data: { isDefault: true } });
+      }
+    }
+    res.json({ data: { deleted: true } });
   } catch (err) {
     next(err);
   }

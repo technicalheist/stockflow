@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Button, Card, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Select, Table, Td } from "@stockflow/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Select, Table, Td } from "@stockflow/ui";
 import { useApiMutation, useApiQuery, useInvalidate } from "../lib/query";
 import { formatPaise } from "../lib/utils";
-import { ApiError } from "../lib/api";
+import { ApiError, api } from "../lib/api";
 import { Tabs } from "../components/common";
 import { IconPlus } from "../components/Icons";
 import type { Business, BusinessSettings, Data, InvoiceSeries, Location } from "../types";
@@ -43,6 +43,10 @@ export default function Settings() {
   const [tab, setTab] = useState("business");
   const [locOpen, setLocOpen] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
+  const [editingLocation, setEditingLocation] = useState<Location | null>(null);
+  const [seriesOpen, setSeriesOpen] = useState(false);
+  const [editingSeries, setEditingSeries] = useState<InvoiceSeries | null>(null);
+  const [seriesError, setSeriesError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const business = useApiQuery<Data<Business>>(["business"], "/business");
@@ -74,6 +78,44 @@ export default function Settings() {
       setLocError(null);
     },
     onError: (err) => setLocError(err instanceof ApiError ? err.message : "Failed to create location")
+  });
+
+  const updateLocation = useApiMutation<Data<Location>, LocationForm & { active?: boolean }>(
+    editingLocation ? `/business/locations/${editingLocation.id}` : "/business/locations",
+    editingLocation ? "patch" : "post",
+    {
+      onSuccess: () => {
+        invalidate(["locations"]);
+        invalidate(["business"]);
+        setLocOpen(false);
+        setEditingLocation(null);
+        setLocError(null);
+      },
+      onError: (err) => setLocError(err instanceof ApiError ? err.message : "Failed to save location")
+    }
+  );
+
+  async function toggleLocationActive(l: Location) {
+    try {
+      await api.patch(`/business/locations/${l.id}`, { active: l.active !== false ? false : true });
+      invalidate(["locations"]);
+      invalidate(["business"]);
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "Failed to update location");
+    }
+  }
+
+  const saveSeries = useApiMutation<
+    Data<InvoiceSeries>,
+    { name?: string; prefix?: string; padding?: number; active?: boolean }
+  >(editingSeries ? `/business/invoice-series/${editingSeries.id}` : "/business/invoice-series", editingSeries ? "patch" : "post", {
+    onSuccess: () => {
+      invalidate(["business-settings"]);
+      setSeriesOpen(false);
+      setEditingSeries(null);
+      setSeriesError(null);
+    },
+    onError: (err) => setSeriesError(err instanceof ApiError ? err.message : "Failed to save invoice series")
   });
 
   return (
@@ -134,7 +176,7 @@ export default function Settings() {
               {!locations.data || locations.data.data.length === 0 ? (
                 <EmptyState title="No locations" description="Create a store or warehouse." />
               ) : (
-                <Table headers={["Name", "Type", "Address", "Default", "Stock value"]}>
+                <Table headers={["Name", "Type", "Address", "Default", "Stock value", "Status", "Actions"]}>
                   {locations.data.data.map((l) => (
                     <tr key={l.id}>
                       <Td className="font-medium text-slate-800">{l.name}</Td>
@@ -142,16 +184,49 @@ export default function Settings() {
                       <Td>{l.address ?? "—"}</Td>
                       <Td>{l.isDefault ? "Default" : "—"}</Td>
                       <Td>{formatPaise(l.stockValue ?? 0)}</Td>
+                      <Td>
+                        <Badge tone={l.active === false ? "gray" : "green"}>{l.active === false ? "Inactive" : "Active"}</Badge>
+                      </Td>
+                      <Td>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setEditingLocation(l);
+                              setLocError(null);
+                              setLocOpen(true);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          {!l.isDefault && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className={l.active === false ? "text-emerald-600" : "text-red-600"}
+                              onClick={() => void toggleLocationActive(l)}
+                            >
+                              {l.active === false ? "Activate" : "Deactivate"}
+                            </Button>
+                          )}
+                        </div>
+                      </Td>
                     </tr>
                   ))}
                 </Table>
               )}
               <LocationModal
                 open={locOpen}
-                submitting={createLocation.isPending}
+                editing={editingLocation}
+                submitting={updateLocation.isPending}
                 error={locError}
-                onClose={() => setLocOpen(false)}
-                onConfirm={(values) => createLocation.mutate(values)}
+                onClose={() => { setLocOpen(false); setEditingLocation(null); }}
+                onConfirm={(values) =>
+                  editingLocation
+                    ? updateLocation.mutate(values)
+                    : createLocation.mutate(values)
+                }
               />
             </>
           )}
@@ -159,7 +234,32 @@ export default function Settings() {
       )}
 
       {tab === "invoice" && settings.data && (
-        <InvoiceSeriesTable series={settings.data.data.invoiceSeries ?? []} />
+        <>
+          <InvoiceSeriesTable
+            series={settings.data.data.invoiceSeries ?? []}
+            onEdit={(series) => {
+              setEditingSeries(series);
+              setSeriesError(null);
+              setSeriesOpen(true);
+            }}
+            onToggle={(series) =>
+              saveSeries.mutate({ active: series.active !== false ? false : true })
+            }
+          />
+          <div className="mt-4 flex justify-end">
+            <Button size="sm" onClick={() => { setEditingSeries(null); setSeriesError(null); setSeriesOpen(true); }}>
+              <IconPlus /> New Series
+            </Button>
+          </div>
+          <SeriesModal
+            open={seriesOpen}
+            editing={editingSeries}
+            submitting={saveSeries.isPending}
+            error={seriesError}
+            onClose={() => { setSeriesOpen(false); setEditingSeries(null); }}
+            onConfirm={(values) => saveSeries.mutate(values)}
+          />
+        </>
       )}
     </div>
   );
@@ -318,12 +418,20 @@ function InvoiceSettingsForm({
   );
 }
 
-function InvoiceSeriesTable({ series }: { series: InvoiceSeries[] }) {
+function InvoiceSeriesTable({
+  series,
+  onEdit,
+  onToggle
+}: {
+  series: InvoiceSeries[];
+  onEdit: (series: InvoiceSeries) => void;
+  onToggle: (series: InvoiceSeries) => void;
+}) {
   if (series.length === 0) return null;
   return (
     <div className="mt-6">
       <Card title="Invoice series">
-        <Table headers={["Name", "Prefix", "Next number", "Padding", "Location", "Active"]}>
+        <Table headers={["Name", "Prefix", "Next number", "Padding", "Location", "Status", "Actions"]}>
           {series.map((s) => (
             <tr key={s.id}>
               <Td className="font-medium text-slate-800">{s.name}</Td>
@@ -331,7 +439,24 @@ function InvoiceSeriesTable({ series }: { series: InvoiceSeries[] }) {
               <Td>{s.nextNumber}</Td>
               <Td>{s.padding}</Td>
               <Td>{s.locationId ? "Specific" : "Default"}</Td>
-              <Td>{s.active ? "Yes" : "No"}</Td>
+              <Td>
+                <Badge tone={s.active === false ? "gray" : "green"}>{s.active === false ? "Inactive" : "Active"}</Badge>
+              </Td>
+              <Td>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => onEdit(s)}>
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={s.active === false ? "text-emerald-600" : "text-red-600"}
+                    onClick={() => onToggle(s)}
+                  >
+                    {s.active === false ? "Activate" : "Deactivate"}
+                  </Button>
+                </div>
+              </Td>
             </tr>
           ))}
         </Table>
@@ -340,14 +465,89 @@ function InvoiceSeriesTable({ series }: { series: InvoiceSeries[] }) {
   );
 }
 
-function LocationModal({
+const seriesSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  prefix: z.string().trim().min(1, "Prefix is required"),
+  padding: z.coerce.number().int().min(1, "Padding must be 1-10").max(10, "Padding must be 1-10")
+});
+
+type SeriesForm = z.infer<typeof seriesSchema>;
+
+function SeriesModal({
   open,
+  editing,
   submitting,
   error,
   onClose,
   onConfirm
 }: {
   open: boolean;
+  editing: InvoiceSeries | null;
+  submitting: boolean;
+  error: string | null;
+  onClose: () => void;
+  onConfirm: (values: SeriesForm) => void;
+}) {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors }
+  } = useForm<SeriesForm>({
+    resolver: zodResolver(seriesSchema),
+    defaultValues: { name: "", prefix: "", padding: 5 }
+  });
+
+  useEffect(() => {
+    if (open) {
+      reset(
+        editing
+          ? { name: editing.name, prefix: editing.prefix, padding: editing.padding }
+          : { name: "", prefix: "", padding: 5 }
+      );
+    }
+  }, [open, editing, reset]);
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={editing ? "Edit invoice series" : "New invoice series"}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button onClick={handleSubmit((v) => onConfirm(v))} loading={submitting}>
+            {editing ? "Save changes" : "Create series"}
+          </Button>
+        </>
+      }
+    >
+      <form className="flex flex-col gap-4" noValidate>
+        {error && (
+          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+            {error}
+          </p>
+        )}
+        <Input label="Name" placeholder="e.g. Main Store" error={errors.name?.message} {...register("name")} />
+        <Input label="Prefix" placeholder="e.g. INV" error={errors.prefix?.message} {...register("prefix")} />
+        <Input label="Padding" type="number" min={1} max={10} error={errors.padding?.message} {...register("padding")} />
+      </form>
+    </Modal>
+  );
+}
+
+function LocationModal({
+  open,
+  editing,
+  submitting,
+  error,
+  onClose,
+  onConfirm
+}: {
+  open: boolean;
+  editing: Location | null;
   submitting: boolean;
   error: string | null;
   onClose: () => void;
@@ -364,21 +564,32 @@ function LocationModal({
   });
 
   useEffect(() => {
-    if (open) reset({ name: "", type: "store", address: "", isDefault: false });
-  }, [open, reset]);
+    if (open) {
+      reset(
+        editing
+          ? {
+              name: editing.name,
+              type: (editing.type as "store" | "warehouse") ?? "store",
+              address: editing.address ?? "",
+              isDefault: editing.isDefault
+            }
+          : { name: "", type: "store", address: "", isDefault: false }
+      );
+    }
+  }, [open, editing, reset]);
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Add location"
+      title={editing ? "Edit location" : "Add location"}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
           <Button onClick={handleSubmit((v) => onConfirm(v))} loading={submitting}>
-            Create location
+            {editing ? "Save changes" : "Create location"}
           </Button>
         </>
       }

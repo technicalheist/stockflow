@@ -134,6 +134,8 @@ export async function createProduct(input: {
   businessId: string;
   unitId: string;
   taxRateId?: string | null;
+  brandId?: string | null;
+  categoryId?: string | null;
   name?: string;
   sku?: string;
   sellingPrice?: number;
@@ -148,6 +150,8 @@ export async function createProduct(input: {
       sku: input.sku ?? "SKU" + Math.random().toString(36).slice(2, 10),
       unitId: input.unitId,
       taxRateId: input.taxRateId ?? null,
+      brandId: input.brandId ?? null,
+      categoryId: input.categoryId ?? null,
       sellingPrice: input.sellingPrice ?? 10000,
       purchasePrice: input.purchasePrice ?? 7000,
       minimumStock: input.minimumStock ?? 0,

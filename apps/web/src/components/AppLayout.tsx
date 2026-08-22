@@ -66,6 +66,7 @@ const NAV: NavSection[] = [
   { items: [{ label: "Customers", to: "/customers", icon: IconCustomers }] },
   { items: [{ label: "Suppliers", to: "/suppliers", icon: IconSuppliers }] },
   { items: [{ label: "Reports", to: "/reports", icon: IconReports }] },
+  { items: [{ label: "Master Data", to: "/settings/master-data", icon: IconClipboard }] },
   { items: [{ label: "Audit", to: "/audit", icon: IconClipboard }] },
   { items: [{ label: "Users", to: "/users", icon: IconUsers }] },
   { items: [{ label: "Settings", to: "/settings", icon: IconSettings }] }

@@ -232,10 +232,10 @@ model Product {
   updatedAt     DateTime @updatedAt @db.Timestamptz
 
   business          Business            @relation(fields: [businessId], references: [id])
-  category          Category?           @relation(fields: [categoryId], references: [id])
-  brand             Brand?              @relation(fields: [brandId], references: [id])
-  unit              Unit?               @relation(fields: [unitId], references: [id])
-  taxRate           TaxRate?            @relation(fields: [taxRateId], references: [id])
+  category          Category?           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand             Brand?              @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  unit              Unit?               @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  taxRate           TaxRate?            @relation(fields: [taxRateId], references: [id], onDelete: Restrict)
   balances          InventoryBalance[]
   movements         InventoryMovement[]
   stockAdjustments  StockAdjustment[]

@@ -29,6 +29,7 @@ import SupplierDetail from "./pages/contacts/SupplierDetail";
 import Reports from "./pages/Reports";
 import Audit from "./pages/Audit";
 import Users from "./pages/Users";
+import MasterData from "./pages/MasterData";
 import Settings from "./pages/Settings";
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -87,6 +88,7 @@ export const router = createBrowserRouter([
           { path: "audit", element: <Audit /> },
           { path: "users", element: <Users /> },
           { path: "settings", element: <Settings /> },
+          { path: "settings/master-data", element: <MasterData /> },
           { path: "*", element: <Navigate to="/" replace /> }
         ]
       }

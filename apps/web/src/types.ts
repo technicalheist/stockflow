@@ -111,6 +111,7 @@ export interface TaxRate {
   rate: number;
   type: "cgst_sgst" | "igst" | "none";
   isDefault: boolean;
+  active?: boolean;
 }
 
 export interface Product {
