@@ -1,7 +1,8 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useAuth } from "./lib/auth";
 import AppLayout from "./components/AppLayout";
+import ScrollToTop from "./components/ScrollToTop";
 import { LoadingState } from "@stockflow/ui";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -44,41 +45,51 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 export const router = createBrowserRouter([
-  { path: "/login", element: <Login /> },
-  { path: "/register", element: <Register /> },
   {
     element: (
-      <RequireAuth>
-        <AppLayout />
-      </RequireAuth>
+      <>
+        <ScrollToTop />
+        <Outlet />
+      </>
     ),
     children: [
-      { index: true, element: <Dashboard /> },
-      { path: "sales/new", element: <NewSale /> },
-      { path: "invoices", element: <Invoices /> },
-      { path: "invoices/:id", element: <InvoiceDetail /> },
-      { path: "returns/sales", element: <SalesReturns /> },
-      { path: "returns/sales/new", element: <NewSalesReturn /> },
-      { path: "returns/purchases", element: <PurchaseReturns /> },
-      { path: "returns/purchases/new", element: <NewPurchaseReturn /> },
-      { path: "purchases/new", element: <NewPurchase /> },
-      { path: "purchases", element: <Purchases /> },
-      { path: "purchases/:id", element: <PurchaseDetail /> },
-      { path: "products", element: <Products /> },
-      { path: "products/new", element: <ProductForm /> },
-      { path: "products/:id/edit", element: <ProductForm /> },
-      { path: "inventory", element: <Inventory /> },
-      { path: "inventory/movements", element: <Movements /> },
-      { path: "inventory/transfers", element: <Transfers /> },
-      { path: "customers", element: <Customers /> },
-      { path: "customers/:id", element: <CustomerDetail /> },
-      { path: "suppliers", element: <Suppliers /> },
-      { path: "suppliers/:id", element: <SupplierDetail /> },
-      { path: "reports", element: <Reports /> },
-      { path: "audit", element: <Audit /> },
-      { path: "users", element: <Users /> },
-      { path: "settings", element: <Settings /> },
-      { path: "*", element: <Navigate to="/" replace /> }
+      { path: "/login", element: <Login /> },
+      { path: "/register", element: <Register /> },
+      {
+        element: (
+          <RequireAuth>
+            <AppLayout />
+          </RequireAuth>
+        ),
+        children: [
+          { index: true, element: <Dashboard /> },
+          { path: "sales/new", element: <NewSale /> },
+          { path: "invoices", element: <Invoices /> },
+          { path: "invoices/:id", element: <InvoiceDetail /> },
+          { path: "returns/sales", element: <SalesReturns /> },
+          { path: "returns/sales/new", element: <NewSalesReturn /> },
+          { path: "returns/purchases", element: <PurchaseReturns /> },
+          { path: "returns/purchases/new", element: <NewPurchaseReturn /> },
+          { path: "purchases/new", element: <NewPurchase /> },
+          { path: "purchases", element: <Purchases /> },
+          { path: "purchases/:id", element: <PurchaseDetail /> },
+          { path: "products", element: <Products /> },
+          { path: "products/new", element: <ProductForm /> },
+          { path: "products/:id/edit", element: <ProductForm /> },
+          { path: "inventory", element: <Inventory /> },
+          { path: "inventory/movements", element: <Movements /> },
+          { path: "inventory/transfers", element: <Transfers /> },
+          { path: "customers", element: <Customers /> },
+          { path: "customers/:id", element: <CustomerDetail /> },
+          { path: "suppliers", element: <Suppliers /> },
+          { path: "suppliers/:id", element: <SupplierDetail /> },
+          { path: "reports", element: <Reports /> },
+          { path: "audit", element: <Audit /> },
+          { path: "users", element: <Users /> },
+          { path: "settings", element: <Settings /> },
+          { path: "*", element: <Navigate to="/" replace /> }
+        ]
+      }
     ]
   }
 ]);
