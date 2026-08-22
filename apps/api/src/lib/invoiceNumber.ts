@@ -23,7 +23,12 @@ export async function nextInvoiceNumber(
   const basePrefix = (prefix || "INV").toUpperCase();
 
   const existing = await tx.invoiceSeries.findFirst({
-    where: { businessId, locationId: locationId ?? null, active: true }
+    where: {
+      businessId,
+      active: true,
+      OR: [{ locationId: locationId ?? null }, { locationId: null }]
+    },
+    orderBy: { locationId: { sort: "desc", nulls: "last" } }
   });
   const padding = existing?.padding ?? 5;
 

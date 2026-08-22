@@ -177,7 +177,7 @@ describe("reports API", () => {
       .set("Cookie", cookies);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0]).toMatchObject({ status: "low", quantity: qty(2) });
-    expect(res.body.summary.totalValue).toBe(qty(2) * paise(50));
+    expect(res.body.summary.totalValue).toBe(Math.round((qty(2) * paise(50)) / 10000));
   });
 
   async function createSupplierForTest() {

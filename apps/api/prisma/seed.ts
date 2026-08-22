@@ -332,6 +332,12 @@ async function main() {
           userId: user.id
         }
       });
+      // Keep the invoice series counter in sync with the demo invoices
+      await prisma.invoiceSeries.update({
+        where: { id: series!.id },
+        data: { nextNumber: invNum }
+      });
+
       if (demoCustomer) {
         await prisma.customerLedgerEntry.create({
           data: {
