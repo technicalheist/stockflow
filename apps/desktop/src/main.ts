@@ -5,7 +5,7 @@ import type http from "node:http";
 import { createLocalServer } from "./proxy";
 
 const DEV_SERVER_URL = "http://localhost:5173";
-const DEFAULT_API_BASE = "https://stockflow.technicalheist.com/api";
+const DEFAULT_API_BASE = "http://127.0.0.1:4000/api";
 
 interface AppConfig {
   apiBaseUrl: string;
@@ -154,9 +154,9 @@ function openSettingsWindow(): void {
   </head>
   <body>
     <h1>API server</h1>
-    <p>Base URL of the StockFlow API (e.g. https://stockflow.technicalheist.com/api). The app reloads after saving.</p>
+    <p>Base URL of the StockFlow API. The default points to the local API on your machine (http://127.0.0.1:4000/api). The app reloads after saving.</p>
     <label for="url">API base URL</label>
-    <input id="url" type="url" placeholder="https://stockflow.technicalheist.com/api" spellcheck="false" />
+    <input id="url" type="url" placeholder="http://127.0.0.1:4000/api" spellcheck="false" />
     <div class="actions">
       <button id="cancel">Cancel</button>
       <button id="save">Save &amp; reload</button>

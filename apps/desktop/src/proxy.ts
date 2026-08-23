@@ -46,7 +46,18 @@ export function createLocalServer(opts: LocalServerOptions): http.Server {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
 
       if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-        await proxyApi(req, res, url, opts.getApiBaseUrl());
+        try {
+          await proxyApi(req, res, url, opts.getApiBaseUrl());
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "unknown error";
+          if (!res.headersSent) {
+            res.statusCode = 502;
+            res.setHeader("content-type", "text/plain; charset=utf-8");
+            res.end(`API unreachable (${opts.getApiBaseUrl()}): ${msg}\n\nCheck File → Connection settings, or start the local API.`);
+          } else {
+            res.end();
+          }
+        }
         return;
       }
 

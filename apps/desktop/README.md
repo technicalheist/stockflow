@@ -1,7 +1,10 @@
-# StockFlow Desktop (Electron)
+# StockFlow Desktop (Electron — API-connected)
 
 Windows desktop app for StockFlow. It wraps the existing web UI (`apps/web`) in an
-Electron shell and connects to the **existing API** (`apps/api`) — no new backend.
+Electron shell and connects to the **existing API** (`apps/api`).
+
+> Looking for the app that works with **no API at all** (all data stored locally)?
+> That's the standalone build: `desktop-standalone/`.
 
 ## How it works
 
@@ -28,8 +31,6 @@ Because the app talks to the API through its own local server, cookies, CORS and
 ## Prerequisites
 
 - Node.js 20+ and pnpm 11 (see repo root)
-- For **building the Windows installer**: a Windows machine (recommended) or
-  GitHub Actions — see below. macOS can build `dmg`, Linux can build `AppImage`/`deb`.
 
 ## Run in development (hot reload)
 
@@ -50,7 +51,7 @@ pnpm dev:web
 Terminal 3 — desktop app:
 
 ```bash
-pnpm dev:desktop
+pnpm --filter @stockflow/desktop dev
 ```
 
 The Electron window loads `http://localhost:5173` and works against the **local**
@@ -59,35 +60,35 @@ API. Edit React code → Vite hot-reloads inside the Electron window.
 ## Production build & package
 
 ```bash
-pnpm --filter @stockflow/web build    # builds the React UI
-pnpm --filter @stockflow/desktop build  # compiles Electron main + bundles renderer
+pnpm --filter @stockflow/web build          # builds the React UI
+pnpm --filter @stockflow/desktop build      # compiles Electron main + bundles renderer
 ```
 
 Then produce an installer for your platform:
 
 | Command | Output |
 | --- | --- |
-| `pnpm dist:win` | `apps/desktop/release/StockFlow Setup x.y.z.exe` (NSIS installer) + `StockFlow x.y.z.exe` (portable) |
-| `pnpm dist:mac` | `apps/desktop/release/StockFlow-x.y.z-arm64.dmg` |
-| `pnpm dist:linux` | `apps/desktop/release/*.AppImage` + `*.deb` |
+| `pnpm --filter @stockflow/desktop dist:win` | `apps/desktop/release/StockFlow Setup x.y.z.exe` (NSIS installer) + portable `.exe` |
+| `pnpm --filter @stockflow/desktop dist:mac` | `apps/desktop/release/StockFlow-x.y.z-arm64.dmg` |
+| `pnpm --filter @stockflow/desktop dist:linux` | `apps/desktop/release/*.AppImage` + `*.deb` |
 
 > **Windows note:** building the NSIS installer requires Wine on macOS/Linux.
-> If you don't have it, either run `pnpm dist:win` on a Windows machine, or use
-> the included GitHub Actions workflow (`.github/workflows/desktop-windows.yml`)
-> which builds the `.exe` on a Windows runner and uploads it as an artifact.
+> Either run `dist:win` on a Windows machine, or use the included GitHub Actions
+> workflow (`.github/workflows/desktop-windows.yml`).
 
 ## Pointing the app at your API
 
 In the packaged app: menu **File → Connection settings…** → enter the API base URL
-(e.g. `https://stockflow.technicalheist.com/api`) → Save & reload.
+(default `http://127.0.0.1:4000/api` for a local API) → Save & reload.
 
 The setting is stored in the app's user-data folder:
 
 - Windows: `%APPDATA%\StockFlow\config.json`
 - macOS: `~/Library/Application Support/StockFlow/config.json`
 
-Default (packaged): `https://stockflow.technicalheist.com/api`. In dev mode the
-app always uses the Vite dev server (local API on port 4000).
+In dev mode the app uses the Vite dev server (which proxies `/api` to
+`localhost:4000`). Set `STOCKFLOW_LOCAL_SERVER=1` to force the packaged-style
+local server + proxy instead.
 
 ## Project layout
 
