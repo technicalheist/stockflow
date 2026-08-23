@@ -8,6 +8,7 @@ files:
   - renderer/**
   - prisma/**
   - generated/**
+  - vendor/shared/**
 asar: true
 asarUnpack:
   - generated/**

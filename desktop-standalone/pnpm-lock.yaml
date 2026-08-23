@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@stockflow/shared':
-        specifier: file:vendor/shared
-        version: file:vendor/shared
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -361,9 +358,6 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
-
-  '@stockflow/shared@file:vendor/shared':
-    resolution: {directory: vendor/shared, type: directory}
 
   '@szmarczak/http-timer@4.0.6':
     resolution: {integrity: sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w==}
@@ -2198,10 +2192,6 @@ snapshots:
   '@sindresorhus/is@4.6.0': {}
 
   '@standard-schema/spec@1.1.0': {}
-
-  '@stockflow/shared@file:vendor/shared':
-    dependencies:
-      zod: 3.25.76
 
   '@szmarczak/http-timer@4.0.6':
     dependencies:

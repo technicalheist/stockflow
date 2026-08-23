@@ -108,7 +108,7 @@ function stripPostgresOnlyFilters(dir) {
   }
 }
 
-function rewritePrismaImports(dir) {
+function rewritePackageImports(dir, pkgName, targetFile) {
   const files = [];
   const walk = (d) => {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
@@ -123,15 +123,24 @@ function rewritePrismaImports(dir) {
     let text = readFileSync(file, "utf8");
     const original = text;
     text = text.replaceAll(
-      /from "@prisma\/client"/g,
+      new RegExp(`from "${pkgName}"`, "g"),
       () => {
-        const rel = path.relative(path.dirname(file), path.resolve(here, "../generated/client/index.js"));
+        // Resolve against the COMPILED location (dist/vendor-api/...) so the
+        // relative specifier is correct both at runtime (compiled) and at
+        // typecheck time (source — same depth relative to the project root).
+        const sourceRoot = path.resolve(here, "../vendor/api");
+        const compiledRoot = path.resolve(here, "../dist/vendor-api");
+        const compiledDir = file.startsWith(sourceRoot)
+          ? compiledRoot + file.slice(sourceRoot.length)
+          : path.dirname(file);
+        const compiledDirname = path.dirname(compiledDir);
+        const rel = path.relative(compiledDirname, path.resolve(here, targetFile));
         return `from "${rel.replaceAll(path.sep, "/")}"`;
       }
     );
     if (text !== original) {
       writeFileSync(file, text);
-      console.log(`vendor: rewrote @prisma/client import → generated client (${path.basename(file)})`);
+      console.log(`vendor: rewrote ${pkgName} import → ${targetFile} (${path.basename(file)})`);
     }
   }
 }
@@ -208,7 +217,7 @@ mkdirSync(outShared, { recursive: true });
 cpSync(sharedDist, outShared, { recursive: true });
 const sharedPkgJson = JSON.parse(readFileSync(sharedPkg, "utf8"));
 sharedPkgJson.exports = {
-  ".": "./dist/index.js",
+  ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
   "./package.json": "./package.json"
 };
 writeFileSync(path.join(outShared, "package.json"), JSON.stringify(sharedPkgJson, null, 2) + "\n");
@@ -227,8 +236,9 @@ writeFileSync(path.join(outApi, "lib/inventory.ts"), stripPostgresRawQueries(pat
 writeFileSync(path.join(outApi, "package.json"), JSON.stringify({ type: "module" }, null, 2) + "\n");
 stripPostgresOnlyFilters(outApi);
 stripPointlessConstAssertions(outApi);
-rewritePrismaImports(outApi);
-console.log("vendor: copied apps/api → vendor/api (auto-listen stripped, argon2 → scrypt, FOR UPDATE removed, insensitive mode stripped, prisma → generated client)");
+rewritePackageImports(outApi, "@prisma/client", "../generated/client/index.js");
+rewritePackageImports(outApi, "@stockflow/shared", "../vendor/shared/index.js");
+console.log("vendor: copied apps/api → vendor/api (auto-listen stripped, argon2 → scrypt, FOR UPDATE removed, insensitive mode stripped, prisma/shared → local paths)");
 
 // 3. SQLite schema (transformed from the Postgres schema)
 mkdirSync(path.dirname(outSchema), { recursive: true });

@@ -22,7 +22,6 @@
     "dist": "pnpm run build && electron-builder"
   },
 "dependencies": {
-    "@stockflow/shared": "file:vendor/shared",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

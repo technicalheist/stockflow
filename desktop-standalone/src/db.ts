@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { PrismaClient } from "../generated/client/index.js";
 
-const { ROLE_PERMISSIONS, ROLES } = require("@stockflow/shared") as {
+const { ROLE_PERMISSIONS, ROLES } = require("../vendor/shared/index.js") as {
   ROLE_PERMISSIONS: Record<string, string[]>;
   ROLES: Record<string, string>;
 };
