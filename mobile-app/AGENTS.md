@@ -18,20 +18,27 @@ StockFlow Mobile is the **Android-first** companion application for the StockFlo
 
 The app must feel like a polished commercial SaaS product — a billing operator should complete a sale in a few taps while the phone is in one hand.
 
-## API
+## API (single source of truth)
+
+**`apps/api` is the only API. We will not develop any new API — no new endpoints, no separate mobile backend.** The mobile app consumes the existing `apps/api` routes as-is (see the contract below), and all business rules are enforced there.
 
 - Base URL: `https://stockflow.technicalheist.com/api`
 - **Must be configurable** (build-time via `--dart-define=API_BASE_URL`, overridable at runtime in a hidden settings screen). The production instance may move to a different domain later.
 - The API contract is defined in `../../docs/api-contract.md` and is shared with the web app. The mobile app MUST NOT re-implement business rules — totals, tax, stock and ledger math are always server-computed. The app sends intent (customer, lines, quantities, payment) and renders server results.
 - Endpoint list: auth (register/login/refresh/logout/me), business + settings + locations + features + email-notifications + export, users/roles, catalog (products, categories, brands, units, tax-rates, import/export, bulk price), contacts (customers, suppliers + profiles), inventory (stock, movements, adjustments, opening stock, transfers), sales (complete, drafts, list, detail, cancel, payments), purchases (complete, list, detail, cancel, payments), returns (sales/purchase, create + lists), reports (all endpoints), dashboard, audit, notifications, notes.
 
-### Authentication strategy (mobile)
+### Authentication strategy (mobile — no API changes)
 
-The web API authenticates with HTTP-only cookies, which a Flutter client does not manage like a browser. The mobile app will use **token-based auth**:
+**We do not build any new API.** The mobile app consumes only the existing `apps/api` endpoints, including the cookie-based auth flow, exactly as the web app does.
 
-1. Add **Bearer token support** to the API `requireAuth` middleware (accept `Authorization: Bearer <accessToken>` in addition to cookies) — a small, backwards-compatible change in `apps/api/src/middleware/auth.ts`.
-2. Mobile flow: `POST /api/auth/login` → store the **refresh token in flutter_secure_storage** and the **access token in memory** → the dio client attaches `Authorization: Bearer` on every request → an interceptor calls `POST /api/auth/refresh` before expiry and retries the request once.
-3. Logout revokes the session server-side and clears local storage.
+The web API authenticates with HTTP-only cookies (`sf_access` / `sf_refresh`). The `httpOnly` flag is a browser-level restriction only — a native HTTP client can send and persist the same cookies. The app therefore uses:
+
+1. `dio` + `dio_cookie_manager` with a **persisted cookie jar** (app-private storage) so cookies survive app restarts.
+2. Session restore on cold start mirrors the web: `GET /api/auth/me` → on 401, `POST /api/auth/refresh` (cookie jar sends the refresh cookie automatically) → retry `/me` once.
+3. Logout: `POST /api/auth/logout` revokes the session server-side; the app clears the cookie jar.
+4. If a request gets 401 after refresh, the app signs out and redirects to login.
+
+No token storage, no interceptor re-writing of auth headers, no changes to `apps/api`.
 
 ## Feature parity with web (all current web features)
 
@@ -67,13 +74,13 @@ The web API authenticates with HTTP-only cookies, which a Flutter client does no
 
 - **Flutter** (current stable), Dart with strict lints, **Material 3**.
 - **State management**: Riverpod 2 (providers for API clients, auth session, theme, per-screen state). Bloc is an acceptable alternative if the team prefers it — decide in Phase 0 and stay consistent.
-- **Networking**: `dio` with an auth interceptor (Bearer token, auto-refresh + single retry), base URL from config.
+- **Networking**: `dio` + `dio_cookie_manager` with a persisted cookie jar (existing cookie auth, no tokens), base URL from config.
 - **Models/JSON**: `freezed` + `json_serializable`; manual mappers for API DTOs.
 - **Navigation**: `go_router` (declarative routes, deep links to invoice/sale ids).
 - **Theming**: `ColorScheme.fromSeed` + custom tokens; dark/light/system modes persisted in `shared_preferences`.
 - **Charts**: `fl_chart` (dashboard bar/line/donut charts).
 - **Barcode scanning**: `mobile_scanner` (maintained, Android-first) on the billing screen.
-- **Secure storage**: `flutter_secure_storage` (refresh token), `shared_preferences` (theme, non-secret prefs).
+- **Secure storage**: persisted cookie jar (app-private files) for session cookies; `shared_preferences` for theme and non-secret prefs.
 - **Push notifications**: `firebase_messaging` (FCM) with one notification channel per alert level; deep links to the relevant screen.
 - **Invoice PDF**: `pdf` + `printing` (render from invoice JSON, share/save via the system sheet).
 - **Export download**: `dio` download with auth header → save into app documents → `share_plus` to open in Excel/Sheets.

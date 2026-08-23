@@ -22,12 +22,12 @@ Legend: planned phases; statuses update as work lands.
 
 **Goal:** secure, reliable session management.
 
-**Deliverables
+**Deliverables**
 
-- API change (in `apps/api`): Bearer token support in `requireAuth` (+ tests).
 - Login screen (email/password, error handling, demo hint), register screen (respects the public-registration setting), logout.
-- dio auth interceptor: attach token, refresh-before-expiry, single retry, session expiry → login redirect.
-- Session persistence: refresh token in secure storage; restore session on cold start.
+- dio cookie jar integration: `dio_cookie_manager` + persisted jar (no API changes — `apps/api` stays untouched).
+- Session restore on cold start: `/me` → on 401 `/refresh` (cookie jar) → retry once → else sign out to login.
+- Network layer handles API `{ error: { code, message } }` shapes and surfaces them in forms/banners.
 
 **Acceptance:** E2E on emulator: login → session survives app restart → logout revokes server-side.
 
