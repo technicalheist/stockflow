@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const webDist = path.resolve(here, "../../apps/web/dist");
+const webDist = path.resolve(here, "../../web/dist");
 const out = path.resolve(here, "../renderer");
 
 if (!existsSync(webDist)) {

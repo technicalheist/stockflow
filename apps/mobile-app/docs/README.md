@@ -6,7 +6,7 @@ Read in this order:
 
 1. [Architecture](architecture.md) — stack decisions, auth strategy, navigation, theming, security
 2. [Implementation plan](implementation-plan.md) — phased delivery with deliverables and acceptance criteria
-3. The requirements and feature parity matrix live in the root [`AGENTS.md`](../AGENTS.md)
+3. The requirements and feature parity matrix live in the root [`AGENTS.md`](../../../AGENTS.md)
 
 **Status:** planning phase. No application code exists yet; the API it consumes is fully implemented (see the root `docs/`).
 

@@ -4,7 +4,7 @@ Windows desktop app for StockFlow. It wraps the existing web UI (`apps/web`) in 
 Electron shell and connects to the **existing API** (`apps/api`).
 
 > Looking for the app that works with **no API at all** (all data stored locally)?
-> That's the standalone build: `desktop-standalone/`.
+> That's the standalone build: `apps/desktop-standalone/`.
 
 ## How it works
 

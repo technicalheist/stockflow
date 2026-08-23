@@ -1,5 +1,5 @@
 {
-  "name": "stockflow-desktop",
+  "name": "@stockflow/desktop-standalone",
   "version": "1.0.0",
   "private": true,
   "description": "StockFlow standalone desktop app — embedded API + SQLite, no external server required",

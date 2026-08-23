@@ -41,11 +41,11 @@ apps/desktop/renderer/
 apps/desktop/release/
 
 # Desktop standalone app build output
-desktop-standalone/renderer/
-desktop-standalone/release/
-desktop-standalone/generated/
-desktop-standalone/vendor/api/
-desktop-standalone/dist/
-desktop-standalone/*.tsbuildinfo
+apps/desktop-standalone/renderer/
+apps/desktop-standalone/release/
+apps/desktop-standalone/generated/
+apps/desktop-standalone/vendor/api/
+apps/desktop-standalone/dist/
+apps/desktop-standalone/*.tsbuildinfo
 # Playwright MCP artifacts
 .playwright-mcp/

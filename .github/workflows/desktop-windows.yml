@@ -27,20 +27,17 @@ jobs:
       - name: Build web app
         run: pnpm --filter @stockflow/web build
 
-      - name: Install standalone app dependencies
-        run: pnpm --dir desktop-standalone install
-
       - name: Build standalone app
-        run: pnpm --dir desktop-standalone build
+        run: pnpm --dir apps/desktop-standalone build
 
       - name: Build standalone Windows installer
-        run: pnpm --dir desktop-standalone dist:win
+        run: pnpm --dir apps/desktop-standalone dist:win
 
       - name: Upload standalone installer
         uses: actions/upload-artifact@v4
         with:
           name: stockflow-standalone-windows
-          path: desktop-standalone/release/*.exe
+          path: apps/desktop-standalone/release/*.exe
 
       - name: Build API-connected desktop app
         run: pnpm --filter @stockflow/desktop build && pnpm --filter @stockflow/desktop dist:win

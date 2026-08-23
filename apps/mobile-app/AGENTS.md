@@ -24,7 +24,7 @@ The app must feel like a polished commercial SaaS product — a billing operator
 
 - Base URL: `https://stockflow.technicalheist.com/api`
 - **Must be configurable** (build-time via `--dart-define=API_BASE_URL`, overridable at runtime in a hidden settings screen). The production instance may move to a different domain later.
-- The API contract is defined in `../../docs/api-contract.md` and is shared with the web app. The mobile app MUST NOT re-implement business rules — totals, tax, stock and ledger math are always server-computed. The app sends intent (customer, lines, quantities, payment) and renders server results.
+- The API contract is defined in `../../../docs/api-contract.md` and is shared with the web app. The mobile app MUST NOT re-implement business rules — totals, tax, stock and ledger math are always server-computed. The app sends intent (customer, lines, quantities, payment) and renders server results.
 - Endpoint list: auth (register/login/refresh/logout/me), business + settings + locations + features + email-notifications + export, users/roles, catalog (products, categories, brands, units, tax-rates, import/export, bulk price), contacts (customers, suppliers + profiles), inventory (stock, movements, adjustments, opening stock, transfers), sales (complete, drafts, list, detail, cancel, payments), purchases (complete, list, detail, cancel, payments), returns (sales/purchase, create + lists), reports (all endpoints), dashboard, audit, notifications, notes.
 
 ### Authentication strategy (mobile — existing API only, additively extended)

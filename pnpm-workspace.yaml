@@ -10,5 +10,6 @@ allowBuilds:
   electron: true
   electron-builder: true
   electron-winstaller: true
+  sharp: true
 minimumReleaseAgeExclude:
   - react-hook-form@7.86.0
