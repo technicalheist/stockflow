@@ -21,8 +21,9 @@ RUN pnpm --filter @stockflow/api exec prisma generate
 RUN pnpm -r build
 
 FROM node:22-alpine
+RUN corepack enable && corepack prepare pnpm@11.21.0 --activate
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app ./
-EXPOSE 4000
+EXPOSE 4004
 CMD ["node", "apps/api/dist/index.js"]

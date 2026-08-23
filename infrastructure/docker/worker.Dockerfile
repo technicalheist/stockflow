@@ -9,8 +9,11 @@ RUN pnpm install --frozen-lockfile
 FROM base AS build
 COPY tsconfig.base.json ./
 COPY apps/worker apps/worker
+COPY apps/api/package.json apps/api/package.json
+COPY apps/api/prisma apps/api/prisma
 COPY packages/shared packages/shared
 RUN pnpm --filter @stockflow/shared build && pnpm --filter @stockflow/worker build
+RUN pnpm --filter @stockflow/worker exec prisma generate --schema ../api/prisma/schema.prisma
 
 FROM node:22-alpine
 WORKDIR /app

@@ -17,7 +17,7 @@ docker compose up -d postgres redis   # database only
 pnpm install
 pnpm --filter @stockflow/api db:migrate   # apply migrations
 pnpm --filter @stockflow/api db:seed      # demo data
-pnpm dev                                  # api on :4000, web on :5173
+pnpm dev                                  # api on :4004, web on :5173
 ```
 
 > If Docker Hub is unreachable on your machine, install PostgreSQL locally (e.g. `brew install postgresql@16`), create a `stockflow` superuser role, and point `DATABASE_URL` at it before running the migration commands.
@@ -47,7 +47,7 @@ override with `TEST_DATABASE_URL`. The schema is reset automatically before each
 
 ## Verifying end-to-end
 
-1. `pnpm dev` starts API (`:4000`) and web (`:5173`).
+1. `pnpm dev` starts API (`:4004`) and web (`:5173`).
 2. Sign in with the seeded demo user (`admin@stockflow.local` / `admin12345`).
 3. Create a product → complete a sale with partial payment → check the invoice,
    stock movement ledger, customer balance, audit history and reports.

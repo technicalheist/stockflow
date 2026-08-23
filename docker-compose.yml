@@ -6,8 +6,6 @@ services:
       POSTGRES_USER: stockflow
       POSTGRES_PASSWORD: stockflow
       POSTGRES_DB: stockflow
-    ports:
-      - "5432:5432"
     volumes:
       - stockflow_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,8 +17,6 @@ services:
   redis:
     image: redis:7-alpine
     container_name: stockflow-redis
-    ports:
-      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -34,30 +30,26 @@ services:
     container_name: stockflow-api
     environment:
       NODE_ENV: development
-      PORT: 4000
+      PORT: 4004
       DATABASE_URL: postgresql://stockflow:stockflow@postgres:5432/stockflow
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: compose-dev-access-secret-change-me-0000
       JWT_REFRESH_SECRET: compose-dev-refresh-secret-change-me-0000
-      CORS_ORIGIN: http://localhost:5173
-    ports:
-      - "4000:4000"
+      CORS_ORIGIN: https://stockflow.technicalheist.com
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: sh -c "npx prisma migrate deploy && node apps/api/dist/index.js"
+    command: sh -c "pnpm --filter @stockflow/api exec prisma migrate deploy && pnpm --filter @stockflow/api exec prisma db seed && node apps/api/dist/index.js"
 
   web:
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
     container_name: stockflow-web
-    environment:
-      VITE_API_URL: http://localhost:4000
     ports:
-      - "5173:5173"
+      - "4004:80"
     depends_on:
       - api
 

@@ -1,6 +1,6 @@
 # StockFlow API Contract (v1)
 
-Base URL: `http://localhost:4000/api`. All routes except `auth/register`, `auth/login`, `auth/refresh`, `/health` require authentication. Auth is cookie-based: `sf_access` (short-lived) + `sf_refresh` (rotated, httpOnly). `POST /auth/refresh` with the refresh cookie rotates it.
+Base URL: `http://localhost:4004/api`. All routes except `auth/register`, `auth/login`, `auth/refresh`, `/health` require authentication. Auth is cookie-based: `sf_access` (short-lived) + `sf_refresh` (rotated, httpOnly). `POST /auth/refresh` with the refresh cookie rotates it.
 
 Error shape: `{ "error": { "code", "message", "details? } }`. Codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INSUFFICIENT_STOCK`, `INTERNAL_ERROR`.
 

@@ -15,10 +15,8 @@ COPY packages packages
 RUN pnpm --filter @stockflow/shared build && pnpm --filter @stockflow/ui build
 RUN pnpm --filter @stockflow/web build
 
-FROM node:22-alpine
-WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=build /app ./
-RUN npm i -g serve
-EXPOSE 5173
-CMD ["serve", "-s", "apps/web/dist", "-l", "5173"]
+FROM nginx:1.27-alpine
+COPY --from=build /app/apps/web/dist /app/apps/web/dist
+COPY infrastructure/docker/nginx.conf /etc/nginx/conf.d/default.conf
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]

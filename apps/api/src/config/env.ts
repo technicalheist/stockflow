@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().default(4000),
+  PORT: z.coerce.number().default(4004),
   DATABASE_URL: z.string().min(1).default("postgresql://stockflow:stockflow@localhost:5432/stockflow"),
   REDIS_URL: z.string().default("redis://localhost:6379"),
   JWT_ACCESS_SECRET: z.string().min(16).default("dev-access-secret-change-me-0123456789"),
