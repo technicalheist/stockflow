@@ -25,8 +25,8 @@ Legend: planned phases; statuses update as work lands.
 **Deliverables**
 
 - Login screen (email/password, error handling, demo hint), register screen (respects the public-registration setting), logout.
-- dio cookie jar integration: `dio_cookie_manager` + persisted jar (no API changes — `apps/api` stays untouched).
-- Session restore on cold start: `/me` → on 401 `/refresh` (cookie jar) → retry once → else sign out to login.
+- dio Bearer interceptor: access token in memory, refresh via `POST /api/auth/refresh` (tokens returned in body; already implemented in `apps/api`), single retry, session expiry → login redirect.
+- Session persistence: refresh token in `flutter_secure_storage`; restore session on cold start (`/me` → refresh → retry once).
 - Network layer handles API `{ error: { code, message } }` shapes and surfaces them in forms/banners.
 
 **Acceptance:** E2E on emulator: login → session survives app restart → logout revokes server-side.

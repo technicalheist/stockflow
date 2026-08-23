@@ -27,18 +27,21 @@ The app must feel like a polished commercial SaaS product — a billing operator
 - The API contract is defined in `../../docs/api-contract.md` and is shared with the web app. The mobile app MUST NOT re-implement business rules — totals, tax, stock and ledger math are always server-computed. The app sends intent (customer, lines, quantities, payment) and renders server results.
 - Endpoint list: auth (register/login/refresh/logout/me), business + settings + locations + features + email-notifications + export, users/roles, catalog (products, categories, brands, units, tax-rates, import/export, bulk price), contacts (customers, suppliers + profiles), inventory (stock, movements, adjustments, opening stock, transfers), sales (complete, drafts, list, detail, cancel, payments), purchases (complete, list, detail, cancel, payments), returns (sales/purchase, create + lists), reports (all endpoints), dashboard, audit, notifications, notes.
 
-### Authentication strategy (mobile — no API changes)
+### Authentication strategy (mobile — existing API only, additively extended)
 
-**We do not build any new API.** The mobile app consumes only the existing `apps/api` endpoints, including the cookie-based auth flow, exactly as the web app does.
+**We build no new API and no mobile backend.** The mobile app consumes only the existing `apps/api`. To make native auth clean, `apps/api` was **extended additively** without affecting the web app:
 
-The web API authenticates with HTTP-only cookies (`sf_access` / `sf_refresh`). The `httpOnly` flag is a browser-level restriction only — a native HTTP client can send and persist the same cookies. The app therefore uses:
+- `POST /api/auth/login` and `POST /api/auth/refresh` now **also return `accessToken` and `refreshToken` in the response body** (the web app ignores them and keeps using the httpOnly cookies).
+- The API already accepts `Authorization: Bearer <accessToken>` on every authenticated route; refresh tokens are rotated server-side with replay protection (JWT `jti` bound to the session secret).
 
-1. `dio` + `dio_cookie_manager` with a **persisted cookie jar** (app-private storage) so cookies survive app restarts.
-2. Session restore on cold start mirrors the web: `GET /api/auth/me` → on 401, `POST /api/auth/refresh` (cookie jar sends the refresh cookie automatically) → retry `/me` once.
-3. Logout: `POST /api/auth/logout` revokes the session server-side; the app clears the cookie jar.
-4. If a request gets 401 after refresh, the app signs out and redirects to login.
+Mobile flow:
 
-No token storage, no interceptor re-writing of auth headers, no changes to `apps/api`.
+1. `POST /api/auth/login` → keep `accessToken` **in memory**, store `refreshToken` in `flutter_secure_storage`.
+2. Every request sends `Authorization: Bearer <accessToken>`.
+3. On 401 (or before expiry), `POST /api/auth/refresh` with `{ refreshToken }` → store the new tokens, retry the failed request once.
+4. Logout: `POST /api/auth/logout` (requires a valid access token) then clear storage.
+
+No new endpoints; the web app's cookie flow is unchanged.
 
 ## Feature parity with web (all current web features)
 

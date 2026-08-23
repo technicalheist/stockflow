@@ -25,10 +25,11 @@ export async function login(email: string, password: string, ip?: string) {
   if (!ok) throw new UnauthorizedError("Invalid email or password");
 
   const permissions = await loadPermissions(user.roleId);
+  const refreshSecret = randomUUID();
   const session = await prisma.session.create({
     data: {
       userId: user.id,
-      refreshToken: randomUUID(),
+      refreshToken: refreshSecret,
       expiresAt: new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000),
       ip
     }
@@ -43,7 +44,7 @@ export async function login(email: string, password: string, ip?: string) {
     roleId: user.roleId,
     permissions
   });
-  const refreshToken = await signRefreshToken({ sub: user.id, sessionId: session.id });
+  const refreshToken = await signRefreshToken({ sub: user.id, sessionId: session.id, jti: refreshSecret });
 
   await writeAudit({
     businessId: user.businessId,
@@ -75,7 +76,8 @@ export async function refresh(sessionId: string, ip?: string) {
     permissions
   });
 
-  // Rotate the refresh token
+  // Rotate the refresh token (new server secret -> new token value; the
+  // previous token is rejected on replay via the jti check).
   const newRefresh = randomUUID();
   await prisma.session.update({
     where: { id: sessionId },
@@ -85,7 +87,7 @@ export async function refresh(sessionId: string, ip?: string) {
       ip
     }
   });
-  const refreshToken = await signRefreshToken({ sub: user.id, sessionId });
+  const refreshToken = await signRefreshToken({ sub: user.id, sessionId, jti: newRefresh });
 
   return { accessToken, refreshToken, sessionId, user: { id: user.id, name: user.name, email: user.email } };
 }
@@ -204,8 +206,21 @@ export function clearAuthCookies(res: Response) {
   res.clearCookie(REFRESH_COOKIE, refreshCookieOptions());
 }
 
-export async function validateRefreshCookie(token: string | undefined): Promise<{ sessionId: string; userId: string }> {
+export async function validateRefreshToken(token: string | undefined): Promise<{ sessionId: string; userId: string }> {
   if (!token) throw new UnauthorizedError("No session");
   const payload = await verifyRefreshToken(token);
+  const session = await prisma.session.findUnique({ where: { id: payload.sessionId } });
+  if (!session || session.revokedAt || session.expiresAt < new Date()) {
+    throw new UnauthorizedError("Session expired");
+  }
+  // Rotation check: the token must carry the session's current secret.
+  if (session.refreshToken !== payload.jti) {
+    throw new UnauthorizedError("Session token was rotated; please sign in again");
+  }
   return { sessionId: payload.sessionId, userId: payload.sub };
+}
+
+/** Browser alias: the refresh token arrives via the httpOnly cookie. */
+export function validateRefreshCookie(token: string | undefined): Promise<{ sessionId: string; userId: string }> {
+  return validateRefreshToken(token);
 }

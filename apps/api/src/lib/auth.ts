@@ -16,6 +16,7 @@ export interface AccessTokenPayload {
 export interface RefreshTokenPayload {
   sub: string;
   sessionId: string;
+  jti: string;
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -40,7 +41,7 @@ export function signAccessToken(payload: AccessTokenPayload): Promise<string> {
 }
 
 export function signRefreshToken(payload: RefreshTokenPayload): Promise<string> {
-  return new SignJWT({ sessionId: payload.sessionId })
+  return new SignJWT({ sessionId: payload.sessionId, jti: payload.jti })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
     .setIssuedAt()

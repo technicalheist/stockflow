@@ -72,6 +72,78 @@ describe("auth API", () => {
     const res = await request(app).get("/api/auth/me");
     expect(res.status).toBe(401);
   });
+
+  it("returns tokens in the login body for mobile clients (web unaffected)", async () => {
+    const res = await request(app).post("/api/auth/login").send({
+      email: "founder@newbiz.local",
+      password: "strongpass123"
+    });
+    expect(res.status).toBe(200);
+    expect(typeof res.body.data.accessToken).toBe("string");
+    expect(typeof res.body.data.refreshToken).toBe("string");
+    expect(res.body.data.accessToken.length).toBeGreaterThan(20);
+  });
+
+  it("authenticates requests with the Bearer access token", async () => {
+    // The registered business user has no system role in the test DB; assign
+    // one so permission checks pass.
+    const founder = await prisma.user.findUnique({ where: { email: "founder@newbiz.local" } });
+    const role = await prisma.role.create({
+      data: {
+        name: "Test Admin",
+        isSystem: false,
+        permissions: {
+          create: [
+            { permission: "dashboard:view" },
+            { permission: "sales:view" },
+            { permission: "products:view" }
+          ]
+        }
+      }
+    });
+    await prisma.user.update({ where: { id: founder!.id }, data: { roleId: role.id } });
+
+    const login = await request(app).post("/api/auth/login").send({
+      email: "founder@newbiz.local",
+      password: "strongpass123"
+    });
+    const token = login.body.data.accessToken as string;
+
+    const me = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.data.email).toBe("founder@newbiz.local");
+
+    const sales = await request(app)
+      .get("/api/sales")
+      .set("Authorization", `Bearer ${token}`);
+    expect(sales.status).toBe(200);
+  });
+
+  it("rotates tokens via the body refresh flow (mobile)", async () => {
+    const login = await request(app).post("/api/auth/login").send({
+      email: "founder@newbiz.local",
+      password: "strongpass123"
+    });
+    const refreshToken = login.body.data.refreshToken as string;
+
+    const refreshed = await request(app)
+      .post("/api/auth/refresh")
+      .send({ refreshToken });
+    expect(refreshed.status).toBe(200);
+    expect(typeof refreshed.body.data.accessToken).toBe("string");
+    expect(refreshed.body.data.refreshToken).not.toBe(refreshToken);
+
+    // New access token works, old refresh token is rejected after rotation
+    const me = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${refreshed.body.data.accessToken}`);
+    expect(me.status).toBe(200);
+
+    const replay = await request(app).post("/api/auth/refresh").send({ refreshToken });
+    expect(replay.status).toBe(401);
+  });
 });
 
 describe("RBAC enforcement", () => {
