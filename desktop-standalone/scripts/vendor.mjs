@@ -161,6 +161,45 @@ function rewritePackageImports(dir, pkgName, targetFile) {
   }
 }
 
+function wrapJwtErrors(src) {
+  let text = readFileSync(src, "utf8");
+  text = mustReplace(
+    text,
+    [
+      'import { SignJWT, jwtVerify } from "jose";',
+      'import { env } from "../config/env.js";'
+    ].join("\n"),
+    [
+      'import { SignJWT, jwtVerify } from "jose";',
+      'import { env } from "../config/env.js";',
+      'import { UnauthorizedError } from "./errors.js";'
+    ].join("\n"),
+    "UnauthorizedError import (lib/auth.ts)"
+  );
+  text = mustReplace(
+    text,
+    [
+      "export async function verifyRefreshToken(token: string): Promise<RefreshTokenPayload> {",
+      "  const { payload } = await jwtVerify(token, refreshSecret);",
+      "  return payload as unknown as RefreshTokenPayload;",
+      "}"
+    ].join("\n"),
+    [
+      "export async function verifyRefreshToken(token: string): Promise<RefreshTokenPayload> {",
+      "  try {",
+      "    const { payload } = await jwtVerify(token, refreshSecret);",
+      "    return payload as unknown as RefreshTokenPayload;",
+      "  } catch {",
+      "    // Invalid/expired/rotated tokens are an auth failure (401), not a server error.",
+      "    throw new UnauthorizedError(\"Invalid or expired session\");",
+      "  }",
+      "}"
+    ].join("\n"),
+    "verifyRefreshToken error wrapping"
+  );
+  return text;
+}
+
 function stripAutoListen(src) {
   let text = readFileSync(src, "utf8");
   const marker = 'if (process.env.NODE_ENV !== "test") {';
@@ -227,6 +266,34 @@ function swapArgon2ForScrypt(src) {
   return text;
 }
 
+function patchEmailFeatureKeys(outShared) {
+  // Standalone app is offline — email notifications are disabled entirely.
+  const jsPath = path.join(outShared, "constants.js");
+  const dtsPath = path.join(outShared, "constants.d.ts");
+
+  let js = readFileSync(jsPath, "utf8");
+  const jsReplaced = js.replace(
+    /export const EMAIL_FEATURE_KEYS = \[[\s\S]*?\n\];/,
+    "export const EMAIL_FEATURE_KEYS = [];"
+  );
+  if (js === jsReplaced) {
+    throw new Error("vendor.mjs: EMAIL_FEATURE_KEYS block not found in shared constants.js");
+  }
+  writeFileSync(jsPath, jsReplaced);
+
+  let dts = readFileSync(dtsPath, "utf8");
+  const dtsReplaced = dts.replace(
+    /export declare const EMAIL_FEATURE_KEYS: readonly \[[\s\S]*?\];/,
+    "export declare const EMAIL_FEATURE_KEYS: readonly [];"
+  );
+  if (dts === dtsReplaced) {
+    throw new Error("vendor.mjs: EMAIL_FEATURE_KEYS declaration not found in shared constants.d.ts");
+  }
+  writeFileSync(dtsPath, dtsReplaced);
+
+  console.log("vendor: EMAIL_FEATURE_KEYS emptied (standalone app is offline)");
+}
+
 // 1. Vendor the shared package (built dist + package.json with ESM exports)
 rmSync(outShared, { recursive: true, force: true });
 mkdirSync(outShared, { recursive: true });
@@ -237,6 +304,7 @@ sharedPkgJson.exports = {
   "./package.json": "./package.json"
 };
 writeFileSync(path.join(outShared, "package.json"), JSON.stringify(sharedPkgJson, null, 2) + "\n");
+patchEmailFeatureKeys(outShared);
 console.log("vendor: copied packages/shared → vendor/shared");
 
 // 2. Vendor the API source with standalone patches
@@ -248,6 +316,7 @@ cpSync(apiSrc, outApi, {
 });
 writeFileSync(path.join(outApi, "index.ts"), stripAutoListen(path.join(outApi, "index.ts")));
 writeFileSync(path.join(outApi, "lib/auth.ts"), swapArgon2ForScrypt(path.join(outApi, "lib/auth.ts")));
+writeFileSync(path.join(outApi, "lib/auth.ts"), wrapJwtErrors(path.join(outApi, "lib/auth.ts")));
 writeFileSync(path.join(outApi, "lib/inventory.ts"), stripPostgresRawQueries(path.join(outApi, "lib/inventory.ts")));
 writeFileSync(path.join(outApi, "package.json"), JSON.stringify({ type: "module" }, null, 2) + "\n");
 stripPostgresOnlyFilters(outApi);

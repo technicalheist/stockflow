@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Select, Table, Td } from "@stockflow/ui";
-import { EMAIL_FEATURE_KEYS, FEATURE_KEYS } from "@stockflow/shared";
+import { FEATURE_KEYS } from "@stockflow/shared";
 import { useApiMutation, useApiQuery, useInvalidate } from "../lib/query";
 import { useAuth } from "../lib/auth";
 import { formatPaise } from "../lib/utils";
@@ -130,7 +130,6 @@ export default function Settings() {
           { key: "invoice", label: "Invoice" },
           { key: "locations", label: "Locations" },
           { key: "features", label: "Features" },
-          { key: "email", label: "Email notifications" },
           { key: "export", label: "Export data" }
         ]}
         active={tab}
@@ -269,8 +268,6 @@ export default function Settings() {
 
       {tab === "features" && <FeaturesPanel />}
 
-      {tab === "email" && <EmailNotificationsPanel />}
-
       {tab === "export" && <ExportPanel />}
     </div>
   );
@@ -389,87 +386,6 @@ function FeaturesPanel() {
 // ---------------------------------------------------------------------------
 // Email notifications
 // ---------------------------------------------------------------------------
-
-const EMAIL_FEATURE_LABELS: Record<string, string> = {
-  low_stock: "Low stock alerts",
-  out_of_stock: "Out of stock alerts",
-  customer_due: "Customer payment due",
-  supplier_due: "Supplier payment due",
-  overdue_payment: "Overdue payments",
-  sale_completed: "Sale completed",
-  purchase_received: "Purchase received",
-  stock_adjustment: "Stock adjustments",
-  invoice_cancellation: "Invoice cancellations"
-};
-
-function EmailNotificationsPanel() {
-  const invalidate = useInvalidate();
-  const [error, setError] = useState<string | null>(null);
-  const settings = useApiQuery<Data<Array<{ feature: string; enabled: boolean; email: string | null }>>>(
-    ["email-notifications"],
-    "/business/email-notifications"
-  );
-
-  const settingMap = new Map((settings.data?.data ?? []).map((s) => [s.feature, s]));
-
-  async function save(feature: string, patch: { enabled?: boolean; email?: string }) {
-    try {
-      await api.patch(`/business/email-notifications/${feature}`, patch);
-      invalidate(["email-notifications"]);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to update email setting");
-    }
-  }
-
-  if (settings.isLoading) return <LoadingState label="Loading email settings…" />;
-  if (settings.error) return <ErrorState message="Failed to load email settings" onRetry={() => void settings.refetch()} />;
-
-  return (
-    <Card title="Email notifications">
-      <p className="mb-4 text-xs text-slate-500">
-        Choose which notifications are emailed. SMTP credentials are configured via environment variables
-        (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM). Emails are skipped when SMTP is not configured.
-      </p>
-      {error && (
-        <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>
-      )}
-      <div className="space-y-3">
-        {EMAIL_FEATURE_KEYS.map((feature) => {
-          const row = settingMap.get(feature);
-          const enabled = row?.enabled ?? false;
-          return (
-            <div key={feature} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-slate-800">{EMAIL_FEATURE_LABELS[feature] ?? feature}</p>
-                <p className="text-[11px] text-slate-400">{feature}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <input
-                  type="email"
-                  placeholder="recipient email (default: business email)"
-                  defaultValue={row?.email ?? ""}
-                  className="w-64 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/60"
-                  onBlur={(e) => {
-                    if (e.target.value !== (row?.email ?? "")) void save(feature, { email: e.target.value });
-                  }}
-                />
-                <button
-                  role="switch"
-                  aria-checked={enabled}
-                  onClick={() => void save(feature, { enabled: !enabled })}
-                  className={`relative h-6 w-11 rounded-full transition-colors ${enabled ? "bg-blue-600" : "bg-slate-300"}`}
-                >
-                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${enabled ? "left-[22px]" : "left-0.5"}`} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </Card>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Data export

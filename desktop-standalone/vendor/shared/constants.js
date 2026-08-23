@@ -59,17 +59,7 @@ export const FEATURE_KEYS = [
     "email_notifications"
 ];
 /** Email notification feature keys (Settings > Email notifications). */
-export const EMAIL_FEATURE_KEYS = [
-    "low_stock",
-    "out_of_stock",
-    "customer_due",
-    "supplier_due",
-    "overdue_payment",
-    "sale_completed",
-    "purchase_received",
-    "stock_adjustment",
-    "invoice_cancellation"
-];
+export const EMAIL_FEATURE_KEYS = [];
 /** Global system settings (SystemSetting table). */
 export const SYSTEM_SETTING_KEYS = {
     PUBLIC_REGISTRATION: "public_registration"

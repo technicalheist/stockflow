@@ -34,7 +34,7 @@ export declare const ZERO_PAISE = 0;
 export declare const FEATURE_KEYS: readonly ["products", "sales", "purchases", "returns", "inventory", "customers", "suppliers", "reports", "users", "roles", "audit", "master_data", "notifications", "exports", "email_notifications"];
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 /** Email notification feature keys (Settings > Email notifications). */
-export declare const EMAIL_FEATURE_KEYS: readonly ["low_stock", "out_of_stock", "customer_due", "supplier_due", "overdue_payment", "sale_completed", "purchase_received", "stock_adjustment", "invoice_cancellation"];
+export declare const EMAIL_FEATURE_KEYS: readonly [];
 export type EmailFeatureKey = (typeof EMAIL_FEATURE_KEYS)[number];
 /** Global system settings (SystemSetting table). */
 export declare const SYSTEM_SETTING_KEYS: {

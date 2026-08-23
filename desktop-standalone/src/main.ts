@@ -145,6 +145,12 @@ async function createMainWindow(port: number): Promise<void> {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    const origin = `http://127.0.0.1:${port}`;
+    if (url.startsWith(origin)) {
+      // Same-origin popups (export downloads via window.open) — open hidden so
+      // the file download proceeds without flashing a blank window.
+      return { action: "allow", overrideBrowserWindowOptions: { show: false } };
+    }
     if (url.startsWith("http://") || url.startsWith("https://")) void shell.openExternal(url);
     return { action: "deny" };
   });
