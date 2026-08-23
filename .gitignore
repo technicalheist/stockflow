@@ -36,8 +36,16 @@ test-results/
 tmp/
 .tmp/
 
-# Desktop app build output
+# Desktop app (API-connected) build output
 apps/desktop/renderer/
 apps/desktop/release/
+
+# Desktop standalone app build output
+desktop-standalone/renderer/
+desktop-standalone/release/
+desktop-standalone/generated/
+desktop-standalone/vendor/api/
+desktop-standalone/dist/
+desktop-standalone/*.tsbuildinfo
 # Playwright MCP artifacts
 .playwright-mcp/

@@ -2,7 +2,7 @@
   "name": "@stockflow/desktop",
   "version": "1.0.0",
   "private": true,
-  "description": "StockFlow desktop app (Electron) for Windows",
+  "description": "StockFlow desktop app (Electron) for Windows — connects to the StockFlow API",
   "author": "StockFlow",
   "main": "dist/main.js",
   "scripts": {

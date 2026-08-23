@@ -21,20 +21,32 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Install dependencies
+      - name: Install workspace dependencies
         run: pnpm install
 
       - name: Build web app
         run: pnpm --filter @stockflow/web build
 
-      - name: Build desktop app
-        run: pnpm --filter @stockflow/desktop build
+      - name: Install standalone app dependencies
+        run: pnpm --dir desktop-standalone install
 
-      - name: Build Windows installer
-        run: pnpm --filter @stockflow/desktop dist:win
+      - name: Build standalone app
+        run: pnpm --dir desktop-standalone build
 
-      - name: Upload installer
+      - name: Build standalone Windows installer
+        run: pnpm --dir desktop-standalone dist:win
+
+      - name: Upload standalone installer
         uses: actions/upload-artifact@v4
         with:
-          name: stockflow-windows
+          name: stockflow-standalone-windows
+          path: desktop-standalone/release/*.exe
+
+      - name: Build API-connected desktop app
+        run: pnpm --filter @stockflow/desktop build && pnpm --filter @stockflow/desktop dist:win
+
+      - name: Upload API-connected installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockflow-connected-windows
           path: apps/desktop/release/*.exe
