@@ -1,69 +1,93 @@
-# StockFlow Architecture
+# StockFlow Architecture (as implemented)
 
-## Chosen stack
+This describes the architecture **as built**, with the actual file locations.
 
-StockFlow will be a TypeScript monorepo, with each dependency installed at the current stable release when implementation begins and locked using the package manager lockfile. This avoids writing a plan that becomes stale by pinning transient “latest” versions today.
+## Stack
 
-- **Web:** React, Vite, TypeScript, React Router, TanStack Query, React Hook Form, Zod, Tailwind CSS, and a component library built on accessible primitives.
-- **API:** Node.js LTS, Express, TypeScript, Zod request validation, Prisma ORM, and OpenAPI documentation.
-- **Data:** PostgreSQL as the system of record; Redis for queues, caching, and rate-limit/session support where needed.
-- **Jobs and files:** Redis-backed worker for notifications, exports, and invoice PDFs; S3-compatible object storage for logos and product images.
-- **Testing:** Vitest for unit/integration tests, Supertest for API tests, Playwright for end-to-end workflows, and Testcontainers or Docker Compose PostgreSQL for database tests.
-- **Runtime:** Docker Compose for local development and production-like integration; separate production images for web, API, and worker.
+- **Web:** `apps/web` — React 18, Vite, TypeScript (strict), React Router v6, TanStack Query v5, React Hook Form + Zod, Tailwind CSS, Recharts (dashboard charts).
+- **API:** `apps/api` — Express, TypeScript, Zod request validation, Prisma ORM, Argon2id, JWT (jose) with rotated refresh tokens in HTTP-only cookies.
+- **Data:** PostgreSQL 16. Money is stored as **integer paise**; quantities as **fixed-precision micro-units** (1 unit = 10 000); timestamps UTC.
+- **Jobs:** `apps/worker` — polls the database on an interval (10 min) and generates low-stock/out-of-stock/customer-due/supplier-due/overdue alerts and emails. Redis is provisioned in Compose but queues are not yet used (documented upgrade path).
+- **Email:** nodemailer, SMTP configured purely via environment variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`). Emails are skipped when SMTP is not configured.
+- **Testing:** Vitest (unit + integration), Supertest (API), a dedicated `stockflow_test` database that is reset per run.
+- **Runtime:** Docker Compose (`docker-compose.yml`) for local development; separate Dockerfiles for api/web/worker in `infrastructure/docker/`.
 
-## Repository layout
+## Repository layout (as built)
 
 ```text
 stockflow/
   apps/
-    web/                 React application
-    api/                 Express API
-    worker/              Background jobs
+    web/                 React application (23 screens)
+    api/                 Express API + Prisma (owns the database)
+    worker/              Background notification/email jobs
   packages/
-    shared/              Shared types, constants, schemas
-    ui/                  Reusable UI components and design tokens
-    config/              Shared lint, TypeScript, and test configuration
+    shared/              Money/quantity math, permission model, feature keys, schemas
+    ui/                  Accessible UI primitives (Button, Card, Table, Modal, ...)
+    config/              Shared lint/TypeScript configuration
   infrastructure/
     docker/              Dockerfiles and startup scripts
-  docs/                  Product, architecture, and delivery documents
+  docs/                  Implementation documentation (this directory)
   docker-compose.yml
 ```
-
-Use a workspace-aware package manager (pnpm) with a single lockfile. The API owns database access; the React app must never connect to PostgreSQL directly.
 
 ## Deployment shape
 
 ```text
-Browser -> React web container -> Express API container -> PostgreSQL
-                                      |        |
-                                      |        -> Object storage
-                                      -> Redis -> Worker container
+Browser -> React web (Vite dev proxy / static) -> Express API -> PostgreSQL
+                                                  |  -> (worker polls DB for alerts)
 ```
 
-The reverse proxy/TLS layer remains deployment-environment specific and is not part of local Compose. Health endpoints will be exposed by the API and worker.
+The API exposes `/health` and `/api/health`; the worker is a separate container.
 
-## Module boundaries
+## Module boundaries (as implemented)
 
-Organize the API by business domain rather than only by technical layer: `auth`, `users`, `roles`, `businesses`, `locations`, `products`, `inventory`, `customers`, `suppliers`, `sales`, `purchases`, `returns`, `payments`, `tax`, `invoices`, `reports`, `notifications`, `audit`, and `settings`.
+Each domain lives in `apps/api/src/domains/<domain>/` with its own routes and service files:
 
-Each domain owns its routes, validation, service/use-case layer, persistence queries, and tests. Cross-domain changes—such as completing a sale—are coordinated in an explicit application service and one database transaction.
+| Domain | Files | Responsibility |
+| --- | --- | --- |
+| `auth` | `routes.ts`, `service.ts` | Register (feature-flag aware), login, refresh, logout, change password |
+| `business` | `routes.ts` | Business profile, settings, locations, invoice series, **feature flags, system settings, email notification settings, data export (JSON/CSV/XLSX streaming)** |
+| `users` | `routes.ts` | Users CRUD, roles + permission management |
+| `catalog` | `routes.ts` | Products (CRUD, import/export CSV, bulk price, barcode lookup), categories, brands, units, tax rates |
+| `contacts` | `routes.ts` | Customers and suppliers with running ledgers and profile summaries |
+| `inventory` | `routes.ts`, `service.ts` | Stock overview, immutable movement ledger, adjustments, opening stock, transfers |
+| `sales` | `routes.ts`, `service.ts` | Atomic billing: sale + invoice + payments + ledger + stock + audit in one transaction |
+| `purchases` | `routes.ts`, `service.ts` | Atomic inbound stock, supplier ledger, payments, cancellation |
+| `returns` | `routes.ts`, `service.ts` | Sales returns and purchase returns with net-quantity eligibility |
+| `reports` | `routes.ts` | Sales/purchase/inventory/business reports, dues, tax summary |
+| `dashboard` | `routes.ts` | KPIs, 7-day trend, monthly trend, profit/margin, payment mix, stock health |
+| `audit` | `routes.ts` | Audit history explorer (before/after JSON) |
+| `notifications` | `routes.ts`, `service.ts` | Bell feed with actor-scoped visibility, mark-read |
+| `notes` | `routes.ts` | Personal per-user quick notes |
 
-## Tenancy and location readiness
+Cross-domain changes (completing a sale, cancelling a purchase, returns) are coordinated in the domain service inside **one serializable transaction**.
 
-Model the top-level business from day one, even if version one initially serves one business. Every business-owned row receives a `business_id`; stock is stored per `location_id`. Create one default location during onboarding so the initial UI stays simple while later stores and warehouses require no data migration.
+## Tenancy and locations
 
-## Security baseline
+Every business-owned row carries `businessId`; stock is scoped by `locationId`. A default location is created during onboarding/registration. Multi-location support (stock transfers, store-wise documents) is implemented and used by the inventory module.
 
-- Passwords hashed with Argon2id; short-lived access tokens and rotated refresh tokens in secure, HTTP-only cookies.
-- Role and permission checks enforced by the API, never just by UI visibility.
-- Zod validation for input, parameterized ORM queries, CORS allow-list, secure headers, rate limits, structured request logging, and secrets only through environment variables.
-- Audit events for sensitive writes, including actor, timestamp, entity, before/after values, and correlation ID.
+## Security baseline (implemented)
 
-## Financial and inventory rules
+- Passwords hashed with Argon2id (`apps/api/src/lib/auth.ts`).
+- Short-lived access token + rotated refresh token in HTTP-only cookies (`sf_access` / `sf_refresh`).
+- Role/permission checks enforced in the API (`requirePermission` middleware) — the UI only hides what the API rejects.
+- Feature-flag enforcement (`requireFeature` middleware) returns `403 FEATURE_DISABLED`.
+- Zod validation on every request body/query; helmet, CORS allow-list, structured pino logging with request IDs.
+- Audit events for sensitive writes (actor, entity, before/after, correlation id) via `apps/api/src/lib/audit.ts`.
 
-- Store money as integer paise, never floating-point values.
-- Store quantities as fixed-precision decimals.
-- Store timestamps in UTC and present them in the business time zone.
-- Use immutable inventory movement and payment ledger records; corrections create reversal/adjustment entries rather than editing history.
-- Completion, cancellation, and return operations run in serializable database transactions with idempotency keys and row locking where stock is affected.
-- Invoice numbers are generated atomically within the configured business/location series.
+## Financial and inventory rules (implemented)
+
+- Money: integer paise (`packages/shared/src/money.ts`); quantities: micro-units (`packages/shared/src/quantity.ts`).
+- Immutable inventory movements with `balanceBefore`/`balanceAfter`; corrections create reversal entries, never edits (`apps/api/src/lib/inventory.ts`).
+- Sales/purchases/cancellations/returns run in `Serializable` transactions with idempotency keys (`idempotencyKey` unique columns) and row locking (`SELECT ... FOR UPDATE` on balances).
+- Invoice numbers generated atomically via `UPDATE ... RETURNING` on `InvoiceSeries` (`apps/api/src/lib/invoiceNumber.ts`).
+- Tax math centralized in `apps/api/src/lib/tax.ts` (inclusive/exclusive modes, CGST/SGST/IGST split).
+- Client sends intent only — totals are always server-computed.
+
+## Not implemented / documented upgrade path
+
+- Redis-backed queues and dead-letter handling (worker currently polls).
+- S3-compatible object storage for images (schema has `ProductImage`/`FileAsset`; no upload endpoint yet).
+- OpenAPI generated docs (API contract is documented manually in `docs/api-contract.md`).
+- Invoice PDF generation (browser print flow used instead; `/api/sales/:id/pdf` is not implemented).
+- Phase 8 production hardening (load tests, backup drill, monitoring stack) — see `implementation-plan.md`.

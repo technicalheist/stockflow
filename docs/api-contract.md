@@ -85,6 +85,17 @@ Money: integer **paise** everywhere (₹100 = 10000). Quantities in the API: **d
 - `GET /audit?userId=&entityType=&action=&from=&to=&search=&page=&pageSize=` → rows with `before/after` JSON
 - `GET /notifications?unreadOnly=true&page=&pageSize=` → `{ data, unread, pagination }`
 - `POST /notifications/:id/read`, `POST /notifications/read-all`
+- Visibility rule: notifications **with an actor** are visible only to that actor; **actor-less alerts** are visible to all business users.
+
+## Platform features
+- `GET /business/features` → flags list; `PATCH /business/features/:key` `{ enabled }` (business:settings)
+- `GET /business/system-settings` → `{ publicRegistration }`; `PATCH /business/system-settings` `{ publicRegistration }`
+- `GET /business/email-notifications`; `PATCH /business/email-notifications/:feature` `{ enabled?, email? }`
+- `GET /business/export?scope=all|catalog|contacts|sales|purchases|inventory` → **JSON** export (streamed; requires `data:export`; sections filtered by the caller's view permissions)
+- `GET /business/export/json?scope=` — same as above (alias)
+- `GET /business/export/csv?scope=` → **CSV** export (streamed, `## Section` markers)
+- `GET /business/export/xlsx?scope=` → **Excel workbook** (streamed; one sheet per section)
+- `GET /notes` / `POST /notes` `{ title, content?, pinned? }` / `PATCH /notes/:id` / `DELETE /notes/:id` (personal, user-scoped)
 
 ## Quantity scale note
 Request bodies use decimal units (`quantity: 2.5`). API response `quantity`, `minimumStock`, `balanceBefore/After`, `quantityDelta` fields are **micro-units (×10000)**. `amountPaise` fields are integer paise in both directions.
