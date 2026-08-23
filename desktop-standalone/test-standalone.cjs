@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { initDatabase, seedSystemRoles } = require("./dist/db.js");
+const { seedDemoData } = require("./dist/demo-data.js");
 const { startEmbeddedServer } = require("./dist/embedded-server.js");
 const { createLocalServer } = require("./dist/proxy.js");
 
@@ -20,7 +21,8 @@ async function main() {
   console.log(`Test DB: ${dbPath}`);
   initDatabase({ dbPath, ddlPath });
   await seedSystemRoles(dbPath);
-  check("database initialized + roles seeded", fs.existsSync(dbPath));
+  await seedDemoData(dbPath);
+  check("database initialized + roles + demo data seeded", fs.existsSync(dbPath));
 
   const embedded = await startEmbeddedServer({
     dbPath,
@@ -66,6 +68,12 @@ async function main() {
   const login = await call("POST", "/api/auth/login", { email: "admin@test.local", password: "admin12345" });
   check("login", login.status === 200, JSON.stringify(login.json?.data));
 
+  const demoLogin = await call("POST", "/api/auth/login", { email: "admin@stockflow.local", password: "admin12345" });
+  check("demo credentials login", demoLogin.status === 200, JSON.stringify(demoLogin.json?.data));
+  const demoMe = await call("GET", "/api/auth/me");
+  check("demo me", demoMe.status === 200 && demoMe.json?.data?.business?.name === "Demo Traders", demoMe.json?.data?.business?.name);
+
+  const login2 = await call("POST", "/api/auth/login", { email: "admin@test.local", password: "admin12345" });
   const me = await call("GET", "/api/auth/me");
   check("me (cookie session)", me.status === 200 && me.json?.data?.email === "admin@test.local", me.json?.data?.role?.name);
 

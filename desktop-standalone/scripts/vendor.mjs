@@ -43,6 +43,22 @@ function transformSchema(src) {
   );
   text = text.replaceAll(" @db.Timestamptz", "");
 
+  // Multi-business standalone app: invoices must be unique per business, not
+  // globally (the cloud API is single-business-per-deployment; local apps can
+  // host demo data + a registered business side by side).
+  text = mustReplace(
+    text,
+    '  number      String   @unique\n',
+    '  number      String\n',
+    "Invoice number global unique"
+  );
+  text = mustReplace(
+    text,
+    '  series   InvoiceSeries? @relation(fields: [seriesId], references: [id])\n\n  @@index([businessId, issuedAt])',
+    '  series   InvoiceSeries? @relation(fields: [seriesId], references: [id])\n\n  @@unique([businessId, number])\n  @@index([businessId, issuedAt])',
+    "Invoice businessId+number unique"
+  );
+
   return text;
 }
 

@@ -747,10 +747,10 @@ CREATE INDEX "SaleLine_productId_idx" ON "SaleLine"("productId");
 CREATE UNIQUE INDEX "Invoice_saleId_key" ON "Invoice"("saleId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Invoice_number_key" ON "Invoice"("number");
+CREATE INDEX "Invoice_businessId_issuedAt_idx" ON "Invoice"("businessId", "issuedAt");
 
 -- CreateIndex
-CREATE INDEX "Invoice_businessId_issuedAt_idx" ON "Invoice"("businessId", "issuedAt");
+CREATE UNIQUE INDEX "Invoice_businessId_number_key" ON "Invoice"("businessId", "number");
 
 -- CreateIndex
 CREATE INDEX "Payment_businessId_receivedAt_idx" ON "Payment"("businessId", "receivedAt");

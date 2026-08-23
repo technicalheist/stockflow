@@ -6,6 +6,7 @@ import type http from "node:http";
 import { createLocalServer } from "./proxy";
 import { startEmbeddedServer, type EmbeddedServerRuntime } from "./embedded-server";
 import { databaseNeedsInit, initDatabase, seedSystemRoles } from "./db";
+import { seedDemoData } from "./demo-data";
 import { backupDatabase, databaseSizeBytes } from "./backup";
 
 interface AppConfig {
@@ -106,6 +107,11 @@ async function bootstrap(): Promise<void> {
   }
 
   await seedSystemRoles(dbFile());
+
+  // Demo data for development only — packaged installs start clean via register.
+  if (!app.isPackaged) {
+    await seedDemoData(dbFile());
+  }
 
   embeddedServer = await startEmbeddedServer({
     dbPath: dbFile(),

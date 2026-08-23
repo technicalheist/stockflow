@@ -30,6 +30,18 @@ This is the app you ship to clients: `.exe`, `.deb`, `.dmg` — nothing else nee
 - **First launch**: the app creates the database (all 42 tables) and seeds the
   4 system roles. The user then registers through the built-in screen — business,
   admin account, default units and GST rates are created automatically.
+- **Dev mode** (`pnpm dev:desktop`, unpackaged): a **demo business with demo data**
+  is seeded automatically so you can explore the app immediately:
+
+  ```
+  email:    admin@stockflow.local
+  password: admin12345
+  ```
+
+  (6 products, 2 customers, 2 suppliers, 3 invoices, 1 purchase — dashboard
+  numbers are populated). Packaged installs do **not** seed demo data — clients
+  start clean with the register flow. Set `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`
+  / `SEED_BUSINESS_NAME` to override the demo account.
 - **The API code is vendored from `apps/api`** at build time (`scripts/vendor.mjs`)
   with small standalone patches. Business rules are identical to the cloud API.
 
