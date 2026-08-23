@@ -35,5 +35,9 @@ test-results/
 # Temp directories (created by tooling during development)
 tmp/
 .tmp/
+
+# Desktop app build output
+apps/desktop/renderer/
+apps/desktop/release/
 # Playwright MCP artifacts
 .playwright-mcp/

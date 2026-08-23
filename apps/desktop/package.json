@@ -1,0 +1,26 @@
+{
+  "name": "@stockflow/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StockFlow desktop app (Electron) for Windows",
+  "author": "StockFlow",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "pnpm run build:main && electron .",
+    "build:main": "tsc -p tsconfig.json",
+    "build:renderer": "node scripts/build-renderer.mjs",
+    "build": "pnpm run build:main && pnpm run build:renderer",
+    "start": "electron .",
+    "typecheck": "tsc --noEmit",
+    "dist:win": "pnpm run build && electron-builder --win",
+    "dist:mac": "pnpm run build && electron-builder --mac",
+    "dist:linux": "pnpm run build && electron-builder --linux",
+    "dist": "pnpm run build && electron-builder"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "electron": "^43.4.1",
+    "electron-builder": "^26.15.3",
+    "typescript": "^7.0.2"
+  }
+}

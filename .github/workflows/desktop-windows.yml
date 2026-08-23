@@ -1,0 +1,40 @@
+name: Desktop build (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build web app
+        run: pnpm --filter @stockflow/web build
+
+      - name: Build desktop app
+        run: pnpm --filter @stockflow/desktop build
+
+      - name: Build Windows installer
+        run: pnpm --filter @stockflow/desktop dist:win
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockflow-windows
+          path: apps/desktop/release/*.exe
