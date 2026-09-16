@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://stockflow-api-nixchamps-projects-12e9cea8.vercel.app/api/:path*"
+      "destination": "https://stockflow-api-zeta.vercel.app/api/:path*"
     },
     {
       "source": "/(.*)",
