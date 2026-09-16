@@ -1,5 +1,5 @@
 -- CreateTable
-CREATE TABLE "Business" (
+CREATE TABLE "sf_business" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "name" TEXT NOT NULL,
     "address" TEXT,
@@ -14,7 +14,7 @@ CREATE TABLE "Business" (
 );
 
 -- CreateTable
-CREATE TABLE "User" (
+CREATE TABLE "sf_user" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT,
     "name" TEXT NOT NULL,
@@ -25,12 +25,12 @@ CREATE TABLE "User" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
     "lastLoginAt" DATETIME,
-    CONSTRAINT "User_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "User_roleId_fkey" FOREIGN KEY ("roleId") REFERENCES "Role" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_user_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "sf_user_roleId_fkey" FOREIGN KEY ("roleId") REFERENCES "sf_role" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Role" (
+CREATE TABLE "sf_role" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "name" TEXT NOT NULL,
     "description" TEXT,
@@ -40,15 +40,15 @@ CREATE TABLE "Role" (
 );
 
 -- CreateTable
-CREATE TABLE "RolePermission" (
+CREATE TABLE "sf_role_permission" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "roleId" TEXT NOT NULL,
     "permission" TEXT NOT NULL,
-    CONSTRAINT "RolePermission_roleId_fkey" FOREIGN KEY ("roleId") REFERENCES "Role" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "sf_role_permission_roleId_fkey" FOREIGN KEY ("roleId") REFERENCES "sf_role" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Session" (
+CREATE TABLE "sf_session" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "userId" TEXT NOT NULL,
     "refreshToken" TEXT NOT NULL,
@@ -57,11 +57,11 @@ CREATE TABLE "Session" (
     "expiresAt" DATETIME NOT NULL,
     "revokedAt" DATETIME,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "Session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "sf_session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Location" (
+CREATE TABLE "sf_location" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
@@ -71,44 +71,44 @@ CREATE TABLE "Location" (
     "active" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Location_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_location_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Category" (
+CREATE TABLE "sf_category" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "parentId" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Category_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Category_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "Category" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_category_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_category_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "sf_category" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Brand" (
+CREATE TABLE "sf_brand" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Brand_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_brand_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Unit" (
+CREATE TABLE "sf_unit" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "shortName" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Unit_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_unit_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "TaxRate" (
+CREATE TABLE "sf_tax_rate" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
@@ -118,11 +118,11 @@ CREATE TABLE "TaxRate" (
     "active" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "TaxRate_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_tax_rate_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Product" (
+CREATE TABLE "sf_product" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
@@ -143,36 +143,36 @@ CREATE TABLE "Product" (
     "hasImage" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Product_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Product_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Product_brandId_fkey" FOREIGN KEY ("brandId") REFERENCES "Brand" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Product_unitId_fkey" FOREIGN KEY ("unitId") REFERENCES "Unit" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Product_taxRateId_fkey" FOREIGN KEY ("taxRateId") REFERENCES "TaxRate" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_product_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_product_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "sf_category" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_product_brandId_fkey" FOREIGN KEY ("brandId") REFERENCES "sf_brand" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_product_unitId_fkey" FOREIGN KEY ("unitId") REFERENCES "sf_unit" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_product_taxRateId_fkey" FOREIGN KEY ("taxRateId") REFERENCES "sf_tax_rate" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "ProductImage" (
+CREATE TABLE "sf_product_image" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "productId" TEXT NOT NULL,
     "url" TEXT NOT NULL,
     "sortOrder" INTEGER NOT NULL DEFAULT 0,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "ProductImage_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "sf_product_image_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "InventoryBalance" (
+CREATE TABLE "sf_inventory_balance" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "productId" TEXT NOT NULL,
     "locationId" TEXT NOT NULL,
     "quantity" INTEGER NOT NULL DEFAULT 0,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "InventoryBalance_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "InventoryBalance_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_inventory_balance_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_inventory_balance_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "sf_location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "InventoryMovement" (
+CREATE TABLE "sf_inventory_movement" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "productId" TEXT NOT NULL,
     "locationId" TEXT NOT NULL,
@@ -187,13 +187,13 @@ CREATE TABLE "InventoryMovement" (
     "reason" TEXT,
     "userId" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "InventoryMovement_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "InventoryMovement_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "InventoryMovement_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_inventory_movement_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_inventory_movement_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "sf_location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_inventory_movement_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "StockAdjustment" (
+CREATE TABLE "sf_stock_adjustment" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -204,14 +204,14 @@ CREATE TABLE "StockAdjustment" (
     "reason" TEXT NOT NULL,
     "userId" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "StockAdjustment_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "StockAdjustment_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "StockAdjustment_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "StockAdjustment_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_stock_adjustment_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_stock_adjustment_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_stock_adjustment_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "sf_location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_stock_adjustment_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "StockTransfer" (
+CREATE TABLE "sf_stock_transfer" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "fromLocationId" TEXT NOT NULL,
@@ -222,25 +222,25 @@ CREATE TABLE "StockTransfer" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "completedAt" DATETIME,
     "cancelledAt" DATETIME,
-    CONSTRAINT "StockTransfer_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "StockTransfer_fromLocationId_fkey" FOREIGN KEY ("fromLocationId") REFERENCES "Location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "StockTransfer_toLocationId_fkey" FOREIGN KEY ("toLocationId") REFERENCES "Location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "StockTransfer_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_stock_transfer_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_stock_transfer_fromLocationId_fkey" FOREIGN KEY ("fromLocationId") REFERENCES "sf_location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_stock_transfer_toLocationId_fkey" FOREIGN KEY ("toLocationId") REFERENCES "sf_location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_stock_transfer_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "StockTransferLine" (
+CREATE TABLE "sf_stock_transfer_line" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "transferId" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
     "quantity" INTEGER NOT NULL,
     "receivedQuantity" INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT "StockTransferLine_transferId_fkey" FOREIGN KEY ("transferId") REFERENCES "StockTransfer" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "StockTransferLine_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_stock_transfer_line_transferId_fkey" FOREIGN KEY ("transferId") REFERENCES "sf_stock_transfer" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "sf_stock_transfer_line_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Customer" (
+CREATE TABLE "sf_customer" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
@@ -255,11 +255,11 @@ CREATE TABLE "Customer" (
     "active" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Customer_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_customer_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "CustomerLedgerEntry" (
+CREATE TABLE "sf_customer_ledger_entry" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "customerId" TEXT NOT NULL,
     "type" TEXT NOT NULL,
@@ -270,11 +270,11 @@ CREATE TABLE "CustomerLedgerEntry" (
     "referenceNumber" TEXT,
     "note" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "CustomerLedgerEntry_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "Customer" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_customer_ledger_entry_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "sf_customer" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Supplier" (
+CREATE TABLE "sf_supplier" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
@@ -288,11 +288,11 @@ CREATE TABLE "Supplier" (
     "active" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Supplier_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_supplier_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "SupplierLedgerEntry" (
+CREATE TABLE "sf_supplier_ledger_entry" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "supplierId" TEXT NOT NULL,
     "type" TEXT NOT NULL,
@@ -303,11 +303,11 @@ CREATE TABLE "SupplierLedgerEntry" (
     "referenceNumber" TEXT,
     "note" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "SupplierLedgerEntry_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "Supplier" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_supplier_ledger_entry_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "sf_supplier" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Sale" (
+CREATE TABLE "sf_sale" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "locationId" TEXT NOT NULL,
@@ -327,14 +327,14 @@ CREATE TABLE "Sale" (
     "createdById" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Sale_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Sale_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Sale_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "Customer" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "Sale_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_sale_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_sale_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "sf_location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_sale_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "sf_customer" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "sf_sale_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "SaleLine" (
+CREATE TABLE "sf_sale_line" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "saleId" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -345,12 +345,12 @@ CREATE TABLE "SaleLine" (
     "taxPaise" INTEGER NOT NULL DEFAULT 0,
     "lineTotalPaise" INTEGER NOT NULL DEFAULT 0,
     "returnedQuantity" INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT "SaleLine_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "Sale" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "SaleLine_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_sale_line_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "sf_sale" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "sf_sale_line_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Invoice" (
+CREATE TABLE "sf_invoice" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "saleId" TEXT NOT NULL,
@@ -359,13 +359,13 @@ CREATE TABLE "Invoice" (
     "status" TEXT NOT NULL DEFAULT 'active',
     "issuedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "cancelledAt" DATETIME,
-    CONSTRAINT "Invoice_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Invoice_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "Sale" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "Invoice_seriesId_fkey" FOREIGN KEY ("seriesId") REFERENCES "InvoiceSeries" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_invoice_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_invoice_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "sf_sale" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "sf_invoice_seriesId_fkey" FOREIGN KEY ("seriesId") REFERENCES "sf_invoice_series" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Payment" (
+CREATE TABLE "sf_payment" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "saleId" TEXT,
@@ -377,24 +377,24 @@ CREATE TABLE "Payment" (
     "receivedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "userId" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "Payment_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Payment_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "Sale" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "Payment_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "Customer" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "Payment_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_payment_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_payment_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "sf_sale" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "sf_payment_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "sf_customer" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "sf_payment_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "PaymentAllocation" (
+CREATE TABLE "sf_payment_allocation" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "paymentId" TEXT NOT NULL,
     "saleId" TEXT NOT NULL,
     "amountPaise" INTEGER NOT NULL,
-    CONSTRAINT "PaymentAllocation_paymentId_fkey" FOREIGN KEY ("paymentId") REFERENCES "Payment" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "PaymentAllocation_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "Sale" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_payment_allocation_paymentId_fkey" FOREIGN KEY ("paymentId") REFERENCES "sf_payment" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "sf_payment_allocation_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "sf_sale" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Purchase" (
+CREATE TABLE "sf_purchase" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "locationId" TEXT NOT NULL,
@@ -415,14 +415,14 @@ CREATE TABLE "Purchase" (
     "createdById" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Purchase_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Purchase_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Purchase_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "Supplier" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Purchase_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_purchase_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "sf_location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "sf_supplier" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "PurchaseLine" (
+CREATE TABLE "sf_purchase_line" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "purchaseId" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -433,12 +433,12 @@ CREATE TABLE "PurchaseLine" (
     "taxPaise" INTEGER NOT NULL DEFAULT 0,
     "lineTotalPaise" INTEGER NOT NULL DEFAULT 0,
     "returnedQuantity" INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT "PurchaseLine_purchaseId_fkey" FOREIGN KEY ("purchaseId") REFERENCES "Purchase" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "PurchaseLine_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_purchase_line_purchaseId_fkey" FOREIGN KEY ("purchaseId") REFERENCES "sf_purchase" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_line_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "PurchasePayment" (
+CREATE TABLE "sf_purchase_payment" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "purchaseId" TEXT NOT NULL,
@@ -449,14 +449,14 @@ CREATE TABLE "PurchasePayment" (
     "paidAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "userId" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "PurchasePayment_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "PurchasePayment_purchaseId_fkey" FOREIGN KEY ("purchaseId") REFERENCES "Purchase" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "PurchasePayment_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "Supplier" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "PurchasePayment_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_purchase_payment_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_payment_purchaseId_fkey" FOREIGN KEY ("purchaseId") REFERENCES "sf_purchase" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_payment_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "sf_supplier" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_payment_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "SalesReturn" (
+CREATE TABLE "sf_sales_return" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "saleId" TEXT NOT NULL,
@@ -468,27 +468,27 @@ CREATE TABLE "SalesReturn" (
     "status" TEXT NOT NULL DEFAULT 'completed',
     "userId" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "SalesReturn_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "SalesReturn_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "Sale" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "SalesReturn_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "Customer" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "SalesReturn_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_sales_return_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_sales_return_saleId_fkey" FOREIGN KEY ("saleId") REFERENCES "sf_sale" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_sales_return_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "sf_customer" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "sf_sales_return_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "SalesReturnLine" (
+CREATE TABLE "sf_sales_return_line" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "returnId" TEXT NOT NULL,
     "saleLineId" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
     "quantity" INTEGER NOT NULL,
     "refundPaise" INTEGER NOT NULL,
-    CONSTRAINT "SalesReturnLine_returnId_fkey" FOREIGN KEY ("returnId") REFERENCES "SalesReturn" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "SalesReturnLine_saleLineId_fkey" FOREIGN KEY ("saleLineId") REFERENCES "SaleLine" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "SalesReturnLine_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_sales_return_line_returnId_fkey" FOREIGN KEY ("returnId") REFERENCES "sf_sales_return" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "sf_sales_return_line_saleLineId_fkey" FOREIGN KEY ("saleLineId") REFERENCES "sf_sale_line" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_sales_return_line_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "PurchaseReturn" (
+CREATE TABLE "sf_purchase_return" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "purchaseId" TEXT NOT NULL,
@@ -499,27 +499,27 @@ CREATE TABLE "PurchaseReturn" (
     "status" TEXT NOT NULL DEFAULT 'completed',
     "userId" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "PurchaseReturn_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "PurchaseReturn_purchaseId_fkey" FOREIGN KEY ("purchaseId") REFERENCES "Purchase" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "PurchaseReturn_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "Supplier" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "PurchaseReturn_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_purchase_return_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_return_purchaseId_fkey" FOREIGN KEY ("purchaseId") REFERENCES "sf_purchase" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_return_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "sf_supplier" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_return_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "PurchaseReturnLine" (
+CREATE TABLE "sf_purchase_return_line" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "returnId" TEXT NOT NULL,
     "purchaseLineId" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
     "quantity" INTEGER NOT NULL,
     "creditPaise" INTEGER NOT NULL,
-    CONSTRAINT "PurchaseReturnLine_returnId_fkey" FOREIGN KEY ("returnId") REFERENCES "PurchaseReturn" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "PurchaseReturnLine_purchaseLineId_fkey" FOREIGN KEY ("purchaseLineId") REFERENCES "PurchaseLine" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "PurchaseReturnLine_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_purchase_return_line_returnId_fkey" FOREIGN KEY ("returnId") REFERENCES "sf_purchase_return" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_return_line_purchaseLineId_fkey" FOREIGN KEY ("purchaseLineId") REFERENCES "sf_purchase_line" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_purchase_return_line_productId_fkey" FOREIGN KEY ("productId") REFERENCES "sf_product" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "BusinessSettings" (
+CREATE TABLE "sf_business_settings" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "invoicePrefix" TEXT NOT NULL DEFAULT 'INV',
@@ -530,11 +530,11 @@ CREATE TABLE "BusinessSettings" (
     "taxInclusivePricing" BOOLEAN NOT NULL DEFAULT true,
     "defaultPaymentMethods" TEXT NOT NULL DEFAULT '["cash","card","upi"]',
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "BusinessSettings_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_business_settings_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "InvoiceSeries" (
+CREATE TABLE "sf_invoice_series" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "locationId" TEXT,
@@ -544,11 +544,11 @@ CREATE TABLE "InvoiceSeries" (
     "padding" INTEGER NOT NULL DEFAULT 5,
     "active" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "InvoiceSeries_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_invoice_series_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Notification" (
+CREATE TABLE "sf_notification" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "userId" TEXT,
@@ -560,12 +560,12 @@ CREATE TABLE "Notification" (
     "entityId" TEXT,
     "readAt" DATETIME,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "Notification_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_notification_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "sf_notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "AuditEvent" (
+CREATE TABLE "sf_audit_event" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT,
     "userId" TEXT,
@@ -578,23 +578,23 @@ CREATE TABLE "AuditEvent" (
     "correlationId" TEXT,
     "ip" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "AuditEvent_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "AuditEvent_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "sf_audit_event_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "sf_audit_event_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "FileAsset" (
+CREATE TABLE "sf_file_asset" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "url" TEXT NOT NULL,
     "mimeType" TEXT NOT NULL,
     "size" INTEGER NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "FileAsset_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "sf_file_asset_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "SystemSetting" (
+CREATE TABLE "sf_system_setting" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "key" TEXT NOT NULL,
     "value" TEXT NOT NULL,
@@ -602,28 +602,28 @@ CREATE TABLE "SystemSetting" (
 );
 
 -- CreateTable
-CREATE TABLE "FeatureFlag" (
+CREATE TABLE "sf_feature_flag" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "key" TEXT NOT NULL,
     "enabled" BOOLEAN NOT NULL DEFAULT true,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "FeatureFlag_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "sf_feature_flag_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "EmailNotificationSetting" (
+CREATE TABLE "sf_email_notification_setting" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "businessId" TEXT NOT NULL,
     "feature" TEXT NOT NULL,
     "enabled" BOOLEAN NOT NULL DEFAULT false,
     "email" TEXT,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "EmailNotificationSetting_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "sf_email_notification_setting_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "sf_business" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "Note" (
+CREATE TABLE "sf_note" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "userId" TEXT NOT NULL,
     "businessId" TEXT,
@@ -632,210 +632,210 @@ CREATE TABLE "Note" (
     "pinned" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
-    CONSTRAINT "Note_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "sf_note_userId_fkey" FOREIGN KEY ("userId") REFERENCES "sf_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
+CREATE UNIQUE INDEX "sf_user_email_key" ON "sf_user"("email");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "RolePermission_roleId_permission_key" ON "RolePermission"("roleId", "permission");
+CREATE UNIQUE INDEX "sf_role_permission_roleId_permission_key" ON "sf_role_permission"("roleId", "permission");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Session_refreshToken_key" ON "Session"("refreshToken");
+CREATE UNIQUE INDEX "sf_session_refreshToken_key" ON "sf_session"("refreshToken");
 
 -- CreateIndex
-CREATE INDEX "Location_businessId_idx" ON "Location"("businessId");
+CREATE INDEX "sf_location_businessId_idx" ON "sf_location"("businessId");
 
 -- CreateIndex
-CREATE INDEX "Category_businessId_idx" ON "Category"("businessId");
+CREATE INDEX "sf_category_businessId_idx" ON "sf_category"("businessId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Category_businessId_name_key" ON "Category"("businessId", "name");
+CREATE UNIQUE INDEX "sf_category_businessId_name_key" ON "sf_category"("businessId", "name");
 
 -- CreateIndex
-CREATE INDEX "Brand_businessId_idx" ON "Brand"("businessId");
+CREATE INDEX "sf_brand_businessId_idx" ON "sf_brand"("businessId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Brand_businessId_name_key" ON "Brand"("businessId", "name");
+CREATE UNIQUE INDEX "sf_brand_businessId_name_key" ON "sf_brand"("businessId", "name");
 
 -- CreateIndex
-CREATE INDEX "Unit_businessId_idx" ON "Unit"("businessId");
+CREATE INDEX "sf_unit_businessId_idx" ON "sf_unit"("businessId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Unit_businessId_name_key" ON "Unit"("businessId", "name");
+CREATE UNIQUE INDEX "sf_unit_businessId_name_key" ON "sf_unit"("businessId", "name");
 
 -- CreateIndex
-CREATE INDEX "TaxRate_businessId_idx" ON "TaxRate"("businessId");
+CREATE INDEX "sf_tax_rate_businessId_idx" ON "sf_tax_rate"("businessId");
 
 -- CreateIndex
-CREATE INDEX "Product_businessId_barcode_idx" ON "Product"("businessId", "barcode");
+CREATE INDEX "sf_product_businessId_barcode_idx" ON "sf_product"("businessId", "barcode");
 
 -- CreateIndex
-CREATE INDEX "Product_businessId_name_idx" ON "Product"("businessId", "name");
+CREATE INDEX "sf_product_businessId_name_idx" ON "sf_product"("businessId", "name");
 
 -- CreateIndex
-CREATE INDEX "Product_businessId_categoryId_idx" ON "Product"("businessId", "categoryId");
+CREATE INDEX "sf_product_businessId_categoryId_idx" ON "sf_product"("businessId", "categoryId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Product_businessId_sku_key" ON "Product"("businessId", "sku");
+CREATE UNIQUE INDEX "sf_product_businessId_sku_key" ON "sf_product"("businessId", "sku");
 
 -- CreateIndex
-CREATE INDEX "ProductImage_productId_idx" ON "ProductImage"("productId");
+CREATE INDEX "sf_product_image_productId_idx" ON "sf_product_image"("productId");
 
 -- CreateIndex
-CREATE INDEX "InventoryBalance_locationId_idx" ON "InventoryBalance"("locationId");
+CREATE INDEX "sf_inventory_balance_locationId_idx" ON "sf_inventory_balance"("locationId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "InventoryBalance_productId_locationId_key" ON "InventoryBalance"("productId", "locationId");
+CREATE UNIQUE INDEX "sf_inventory_balance_productId_locationId_key" ON "sf_inventory_balance"("productId", "locationId");
 
 -- CreateIndex
-CREATE INDEX "InventoryMovement_productId_locationId_idx" ON "InventoryMovement"("productId", "locationId");
+CREATE INDEX "sf_inventory_movement_productId_locationId_idx" ON "sf_inventory_movement"("productId", "locationId");
 
 -- CreateIndex
-CREATE INDEX "InventoryMovement_referenceType_referenceId_idx" ON "InventoryMovement"("referenceType", "referenceId");
+CREATE INDEX "sf_inventory_movement_referenceType_referenceId_idx" ON "sf_inventory_movement"("referenceType", "referenceId");
 
 -- CreateIndex
-CREATE INDEX "InventoryMovement_createdAt_idx" ON "InventoryMovement"("createdAt");
+CREATE INDEX "sf_inventory_movement_createdAt_idx" ON "sf_inventory_movement"("createdAt");
 
 -- CreateIndex
-CREATE INDEX "StockAdjustment_businessId_createdAt_idx" ON "StockAdjustment"("businessId", "createdAt");
+CREATE INDEX "sf_stock_adjustment_businessId_createdAt_idx" ON "sf_stock_adjustment"("businessId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "StockTransfer_businessId_status_idx" ON "StockTransfer"("businessId", "status");
+CREATE INDEX "sf_stock_transfer_businessId_status_idx" ON "sf_stock_transfer"("businessId", "status");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "StockTransferLine_transferId_productId_key" ON "StockTransferLine"("transferId", "productId");
+CREATE UNIQUE INDEX "sf_stock_transfer_line_transferId_productId_key" ON "sf_stock_transfer_line"("transferId", "productId");
 
 -- CreateIndex
-CREATE INDEX "Customer_businessId_name_idx" ON "Customer"("businessId", "name");
+CREATE INDEX "sf_customer_businessId_name_idx" ON "sf_customer"("businessId", "name");
 
 -- CreateIndex
-CREATE INDEX "Customer_businessId_mobile_idx" ON "Customer"("businessId", "mobile");
+CREATE INDEX "sf_customer_businessId_mobile_idx" ON "sf_customer"("businessId", "mobile");
 
 -- CreateIndex
-CREATE INDEX "CustomerLedgerEntry_customerId_createdAt_idx" ON "CustomerLedgerEntry"("customerId", "createdAt");
+CREATE INDEX "sf_customer_ledger_entry_customerId_createdAt_idx" ON "sf_customer_ledger_entry"("customerId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "Supplier_businessId_name_idx" ON "Supplier"("businessId", "name");
+CREATE INDEX "sf_supplier_businessId_name_idx" ON "sf_supplier"("businessId", "name");
 
 -- CreateIndex
-CREATE INDEX "Supplier_businessId_mobile_idx" ON "Supplier"("businessId", "mobile");
+CREATE INDEX "sf_supplier_businessId_mobile_idx" ON "sf_supplier"("businessId", "mobile");
 
 -- CreateIndex
-CREATE INDEX "SupplierLedgerEntry_supplierId_createdAt_idx" ON "SupplierLedgerEntry"("supplierId", "createdAt");
+CREATE INDEX "sf_supplier_ledger_entry_supplierId_createdAt_idx" ON "sf_supplier_ledger_entry"("supplierId", "createdAt");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Sale_idempotencyKey_key" ON "Sale"("idempotencyKey");
+CREATE UNIQUE INDEX "sf_sale_idempotencyKey_key" ON "sf_sale"("idempotencyKey");
 
 -- CreateIndex
-CREATE INDEX "Sale_businessId_createdAt_idx" ON "Sale"("businessId", "createdAt");
+CREATE INDEX "sf_sale_businessId_createdAt_idx" ON "sf_sale"("businessId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "Sale_customerId_idx" ON "Sale"("customerId");
+CREATE INDEX "sf_sale_customerId_idx" ON "sf_sale"("customerId");
 
 -- CreateIndex
-CREATE INDEX "Sale_status_idx" ON "Sale"("status");
+CREATE INDEX "sf_sale_status_idx" ON "sf_sale"("status");
 
 -- CreateIndex
-CREATE INDEX "SaleLine_saleId_idx" ON "SaleLine"("saleId");
+CREATE INDEX "sf_sale_line_saleId_idx" ON "sf_sale_line"("saleId");
 
 -- CreateIndex
-CREATE INDEX "SaleLine_productId_idx" ON "SaleLine"("productId");
+CREATE INDEX "sf_sale_line_productId_idx" ON "sf_sale_line"("productId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Invoice_saleId_key" ON "Invoice"("saleId");
+CREATE UNIQUE INDEX "sf_invoice_saleId_key" ON "sf_invoice"("saleId");
 
 -- CreateIndex
-CREATE INDEX "Invoice_businessId_issuedAt_idx" ON "Invoice"("businessId", "issuedAt");
+CREATE INDEX "sf_invoice_businessId_issuedAt_idx" ON "sf_invoice"("businessId", "issuedAt");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Invoice_businessId_number_key" ON "Invoice"("businessId", "number");
+CREATE UNIQUE INDEX "sf_invoice_businessId_number_key" ON "sf_invoice"("businessId", "number");
 
 -- CreateIndex
-CREATE INDEX "Payment_businessId_receivedAt_idx" ON "Payment"("businessId", "receivedAt");
+CREATE INDEX "sf_payment_businessId_receivedAt_idx" ON "sf_payment"("businessId", "receivedAt");
 
 -- CreateIndex
-CREATE INDEX "Payment_customerId_idx" ON "Payment"("customerId");
+CREATE INDEX "sf_payment_customerId_idx" ON "sf_payment"("customerId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PaymentAllocation_paymentId_saleId_key" ON "PaymentAllocation"("paymentId", "saleId");
+CREATE UNIQUE INDEX "sf_payment_allocation_paymentId_saleId_key" ON "sf_payment_allocation"("paymentId", "saleId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Purchase_idempotencyKey_key" ON "Purchase"("idempotencyKey");
+CREATE UNIQUE INDEX "sf_purchase_idempotencyKey_key" ON "sf_purchase"("idempotencyKey");
 
 -- CreateIndex
-CREATE INDEX "Purchase_businessId_createdAt_idx" ON "Purchase"("businessId", "createdAt");
+CREATE INDEX "sf_purchase_businessId_createdAt_idx" ON "sf_purchase"("businessId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "Purchase_supplierId_idx" ON "Purchase"("supplierId");
+CREATE INDEX "sf_purchase_supplierId_idx" ON "sf_purchase"("supplierId");
 
 -- CreateIndex
-CREATE INDEX "Purchase_status_idx" ON "Purchase"("status");
+CREATE INDEX "sf_purchase_status_idx" ON "sf_purchase"("status");
 
 -- CreateIndex
-CREATE INDEX "PurchaseLine_purchaseId_idx" ON "PurchaseLine"("purchaseId");
+CREATE INDEX "sf_purchase_line_purchaseId_idx" ON "sf_purchase_line"("purchaseId");
 
 -- CreateIndex
-CREATE INDEX "PurchaseLine_productId_idx" ON "PurchaseLine"("productId");
+CREATE INDEX "sf_purchase_line_productId_idx" ON "sf_purchase_line"("productId");
 
 -- CreateIndex
-CREATE INDEX "PurchasePayment_businessId_paidAt_idx" ON "PurchasePayment"("businessId", "paidAt");
+CREATE INDEX "sf_purchase_payment_businessId_paidAt_idx" ON "sf_purchase_payment"("businessId", "paidAt");
 
 -- CreateIndex
-CREATE INDEX "PurchasePayment_purchaseId_idx" ON "PurchasePayment"("purchaseId");
+CREATE INDEX "sf_purchase_payment_purchaseId_idx" ON "sf_purchase_payment"("purchaseId");
 
 -- CreateIndex
-CREATE INDEX "SalesReturn_businessId_createdAt_idx" ON "SalesReturn"("businessId", "createdAt");
+CREATE INDEX "sf_sales_return_businessId_createdAt_idx" ON "sf_sales_return"("businessId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "SalesReturn_saleId_idx" ON "SalesReturn"("saleId");
+CREATE INDEX "sf_sales_return_saleId_idx" ON "sf_sales_return"("saleId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "SalesReturnLine_returnId_saleLineId_key" ON "SalesReturnLine"("returnId", "saleLineId");
+CREATE UNIQUE INDEX "sf_sales_return_line_returnId_saleLineId_key" ON "sf_sales_return_line"("returnId", "saleLineId");
 
 -- CreateIndex
-CREATE INDEX "PurchaseReturn_businessId_createdAt_idx" ON "PurchaseReturn"("businessId", "createdAt");
+CREATE INDEX "sf_purchase_return_businessId_createdAt_idx" ON "sf_purchase_return"("businessId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "PurchaseReturn_purchaseId_idx" ON "PurchaseReturn"("purchaseId");
+CREATE INDEX "sf_purchase_return_purchaseId_idx" ON "sf_purchase_return"("purchaseId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PurchaseReturnLine_returnId_purchaseLineId_key" ON "PurchaseReturnLine"("returnId", "purchaseLineId");
+CREATE UNIQUE INDEX "sf_purchase_return_line_returnId_purchaseLineId_key" ON "sf_purchase_return_line"("returnId", "purchaseLineId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "BusinessSettings_businessId_key" ON "BusinessSettings"("businessId");
+CREATE UNIQUE INDEX "sf_business_settings_businessId_key" ON "sf_business_settings"("businessId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "InvoiceSeries_businessId_name_key" ON "InvoiceSeries"("businessId", "name");
+CREATE UNIQUE INDEX "sf_invoice_series_businessId_name_key" ON "sf_invoice_series"("businessId", "name");
 
 -- CreateIndex
-CREATE INDEX "Notification_businessId_readAt_idx" ON "Notification"("businessId", "readAt");
+CREATE INDEX "sf_notification_businessId_readAt_idx" ON "sf_notification"("businessId", "readAt");
 
 -- CreateIndex
-CREATE INDEX "Notification_userId_readAt_idx" ON "Notification"("userId", "readAt");
+CREATE INDEX "sf_notification_userId_readAt_idx" ON "sf_notification"("userId", "readAt");
 
 -- CreateIndex
-CREATE INDEX "AuditEvent_businessId_createdAt_idx" ON "AuditEvent"("businessId", "createdAt");
+CREATE INDEX "sf_audit_event_businessId_createdAt_idx" ON "sf_audit_event"("businessId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "AuditEvent_entityType_entityId_idx" ON "AuditEvent"("entityType", "entityId");
+CREATE INDEX "sf_audit_event_entityType_entityId_idx" ON "sf_audit_event"("entityType", "entityId");
 
 -- CreateIndex
-CREATE INDEX "AuditEvent_userId_idx" ON "AuditEvent"("userId");
+CREATE INDEX "sf_audit_event_userId_idx" ON "sf_audit_event"("userId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "SystemSetting_key_key" ON "SystemSetting"("key");
+CREATE UNIQUE INDEX "sf_system_setting_key_key" ON "sf_system_setting"("key");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "FeatureFlag_businessId_key_key" ON "FeatureFlag"("businessId", "key");
+CREATE UNIQUE INDEX "sf_feature_flag_businessId_key_key" ON "sf_feature_flag"("businessId", "key");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "EmailNotificationSetting_businessId_feature_key" ON "EmailNotificationSetting"("businessId", "feature");
+CREATE UNIQUE INDEX "sf_email_notification_setting_businessId_feature_key" ON "sf_email_notification_setting"("businessId", "feature");
 
 -- CreateIndex
-CREATE INDEX "Note_userId_idx" ON "Note"("userId");
+CREATE INDEX "sf_note_userId_idx" ON "sf_note"("userId");
 
 -- CreateIndex
-CREATE INDEX "Note_businessId_idx" ON "Note"("businessId");
+CREATE INDEX "sf_note_businessId_idx" ON "sf_note"("businessId");
 

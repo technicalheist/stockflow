@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@prisma/client": "^6.2.1",
+    "@stockflow/shared": "workspace:*",
     "@types/cookie-parser": "^1.4.8",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",

@@ -56,6 +56,7 @@ model Business {
   stockTransfers   StockTransfer[]
   featureFlags     FeatureFlag[]
   emailSettings    EmailNotificationSetting[]
+  @@map("sf_business")
 }
 
 model User {
@@ -85,6 +86,7 @@ model User {
   salesReturns      SalesReturn[]
   purchaseReturns   PurchaseReturn[]
   notes             Note[]
+  @@map("sf_user")
 }
 
 model Role {
@@ -97,6 +99,7 @@ model Role {
 
   users       User[]
   permissions RolePermission[]
+  @@map("sf_role")
 }
 
 model RolePermission {
@@ -107,6 +110,7 @@ model RolePermission {
   role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@unique([roleId, permission])
+  @@map("sf_role_permission")
 }
 
 model Session {
@@ -120,6 +124,7 @@ model Session {
   createdAt    DateTime @default(now()) @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("sf_session")
 }
 
 model Location {
@@ -143,6 +148,7 @@ model Location {
   stockAdjustments     StockAdjustment[]
 
   @@index([businessId])
+  @@map("sf_location")
 }
 
 // ---------------------------------------------------------------------------
@@ -164,6 +170,7 @@ model Category {
 
   @@unique([businessId, name])
   @@index([businessId])
+  @@map("sf_category")
 }
 
 model Brand {
@@ -178,6 +185,7 @@ model Brand {
 
   @@unique([businessId, name])
   @@index([businessId])
+  @@map("sf_brand")
 }
 
 model Unit {
@@ -193,6 +201,7 @@ model Unit {
 
   @@unique([businessId, name])
   @@index([businessId])
+  @@map("sf_unit")
 }
 
 model TaxRate {
@@ -210,6 +219,7 @@ model TaxRate {
   products Product[]
 
   @@index([businessId])
+  @@map("sf_tax_rate")
 }
 
 model Product {
@@ -253,6 +263,7 @@ model Product {
   @@index([businessId, barcode])
   @@index([businessId, name])
   @@index([businessId, categoryId])
+  @@map("sf_product")
 }
 
 model ProductImage {
@@ -265,6 +276,7 @@ model ProductImage {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId])
+  @@map("sf_product_image")
 }
 
 // ---------------------------------------------------------------------------
@@ -283,6 +295,7 @@ model InventoryBalance {
 
   @@unique([productId, locationId])
   @@index([locationId])
+  @@map("sf_inventory_balance")
 }
 
 model InventoryMovement {
@@ -308,6 +321,7 @@ model InventoryMovement {
   @@index([productId, locationId])
   @@index([referenceType, referenceId])
   @@index([createdAt])
+  @@map("sf_inventory_movement")
 }
 
 model StockAdjustment {
@@ -328,6 +342,7 @@ model StockAdjustment {
   user      User?     @relation(fields: [userId], references: [id])
 
   @@index([businessId, createdAt])
+  @@map("sf_stock_adjustment")
 }
 
 model StockTransfer {
@@ -349,6 +364,7 @@ model StockTransfer {
   lines        StockTransferLine[]
 
   @@index([businessId, status])
+  @@map("sf_stock_transfer")
 }
 
 model StockTransferLine {
@@ -362,6 +378,7 @@ model StockTransferLine {
   product  Product       @relation(fields: [productId], references: [id])
 
   @@unique([transferId, productId])
+  @@map("sf_stock_transfer_line")
 }
 
 // ---------------------------------------------------------------------------
@@ -392,6 +409,7 @@ model Customer {
 
   @@index([businessId, name])
   @@index([businessId, mobile])
+  @@map("sf_customer")
 }
 
 model CustomerLedgerEntry {
@@ -409,6 +427,7 @@ model CustomerLedgerEntry {
   customer Customer @relation(fields: [customerId], references: [id])
 
   @@index([customerId, createdAt])
+  @@map("sf_customer_ledger_entry")
 }
 
 model Supplier {
@@ -434,6 +453,7 @@ model Supplier {
 
   @@index([businessId, name])
   @@index([businessId, mobile])
+  @@map("sf_supplier")
 }
 
 model SupplierLedgerEntry {
@@ -451,6 +471,7 @@ model SupplierLedgerEntry {
   supplier Supplier @relation(fields: [supplierId], references: [id])
 
   @@index([supplierId, createdAt])
+  @@map("sf_supplier_ledger_entry")
 }
 
 // ---------------------------------------------------------------------------
@@ -491,6 +512,7 @@ model Sale {
   @@index([businessId, createdAt])
   @@index([customerId])
   @@index([status])
+  @@map("sf_sale")
 }
 
 model SaleLine {
@@ -511,6 +533,7 @@ model SaleLine {
 
   @@index([saleId])
   @@index([productId])
+  @@map("sf_sale_line")
 }
 
 model Invoice {
@@ -528,6 +551,7 @@ model Invoice {
   series   InvoiceSeries? @relation(fields: [seriesId], references: [id])
 
   @@index([businessId, issuedAt])
+  @@map("sf_invoice")
 }
 
 model Payment {
@@ -551,6 +575,7 @@ model Payment {
 
   @@index([businessId, receivedAt])
   @@index([customerId])
+  @@map("sf_payment")
 }
 
 model PaymentAllocation {
@@ -563,6 +588,7 @@ model PaymentAllocation {
   sale    Sale    @relation(fields: [saleId], references: [id])
 
   @@unique([paymentId, saleId])
+  @@map("sf_payment_allocation")
 }
 
 // ---------------------------------------------------------------------------
@@ -602,6 +628,7 @@ model Purchase {
   @@index([businessId, createdAt])
   @@index([supplierId])
   @@index([status])
+  @@map("sf_purchase")
 }
 
 model PurchaseLine {
@@ -622,6 +649,7 @@ model PurchaseLine {
 
   @@index([purchaseId])
   @@index([productId])
+  @@map("sf_purchase_line")
 }
 
 model PurchasePayment {
@@ -643,6 +671,7 @@ model PurchasePayment {
 
   @@index([businessId, paidAt])
   @@index([purchaseId])
+  @@map("sf_purchase_payment")
 }
 
 // ---------------------------------------------------------------------------
@@ -670,6 +699,7 @@ model SalesReturn {
 
   @@index([businessId, createdAt])
   @@index([saleId])
+  @@map("sf_sales_return")
 }
 
 model SalesReturnLine {
@@ -685,6 +715,7 @@ model SalesReturnLine {
   product  Product     @relation(fields: [productId], references: [id])
 
   @@unique([returnId, saleLineId])
+  @@map("sf_sales_return_line")
 }
 
 model PurchaseReturn {
@@ -707,6 +738,7 @@ model PurchaseReturn {
 
   @@index([businessId, createdAt])
   @@index([purchaseId])
+  @@map("sf_purchase_return")
 }
 
 model PurchaseReturnLine {
@@ -722,6 +754,7 @@ model PurchaseReturnLine {
   product       Product        @relation(fields: [productId], references: [id])
 
   @@unique([returnId, purchaseLineId])
+  @@map("sf_purchase_return_line")
 }
 
 // ---------------------------------------------------------------------------
@@ -741,6 +774,7 @@ model BusinessSettings {
   updatedAt            DateTime @updatedAt @db.Timestamptz
 
   business Business @relation(fields: [businessId], references: [id])
+  @@map("sf_business_settings")
 }
 
 model InvoiceSeries {
@@ -758,6 +792,7 @@ model InvoiceSeries {
   invoices Invoice[]
 
   @@unique([businessId, name])
+  @@map("sf_invoice_series")
 }
 
 model Notification {
@@ -778,6 +813,7 @@ model Notification {
 
   @@index([businessId, readAt])
   @@index([userId, readAt])
+  @@map("sf_notification")
 }
 
 model AuditEvent {
@@ -800,6 +836,7 @@ model AuditEvent {
   @@index([businessId, createdAt])
   @@index([entityType, entityId])
   @@index([userId])
+  @@map("sf_audit_event")
 }
 
 model FileAsset {
@@ -811,6 +848,7 @@ model FileAsset {
   createdAt  DateTime @default(now()) @db.Timestamptz
 
   business Business @relation(fields: [businessId], references: [id])
+  @@map("sf_file_asset")
 }
 // ---------------------------------------------------------------------------
 // Platform features
@@ -821,6 +859,7 @@ model SystemSetting {
   key       String   @unique
   value     String
   updatedAt DateTime @updatedAt @db.Timestamptz
+  @@map("sf_system_setting")
 }
 
 model FeatureFlag {
@@ -833,6 +872,7 @@ model FeatureFlag {
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([businessId, key])
+  @@map("sf_feature_flag")
 }
 
 model EmailNotificationSetting {
@@ -846,6 +886,7 @@ model EmailNotificationSetting {
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([businessId, feature])
+  @@map("sf_email_notification_setting")
 }
 
 model Note {
@@ -862,4 +903,5 @@ model Note {
 
   @@index([userId])
   @@index([businessId])
+  @@map("sf_note")
 }

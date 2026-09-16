@@ -32,7 +32,7 @@ export async function applyMovement(
   if (input.quantityDelta === 0) return;
 
   const balance = await tx.$queryRaw<Array<{ id: string; quantity: number }>>`
-    SELECT id, quantity FROM "InventoryBalance"
+    SELECT id, quantity FROM "sf_inventory_balance"
     WHERE "productId" = ${input.productId} AND "locationId" = ${input.locationId}
     FOR UPDATE
   `;

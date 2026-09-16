@@ -34,7 +34,7 @@ export async function nextInvoiceNumber(
 
   if (existing) {
     const rows = await tx.$queryRaw<Array<{ nextNumber: number }>>`
-      UPDATE "InvoiceSeries"
+      UPDATE "sf_invoice_series"
       SET "nextNumber" = "nextNumber" + 1
       WHERE id = ${existing.id}
       RETURNING "nextNumber"
@@ -60,7 +60,7 @@ export async function nextInvoiceNumber(
   });
 
   const rows = await tx.$queryRaw<Array<{ nextNumber: number }>>`
-    UPDATE "InvoiceSeries"
+    UPDATE "sf_invoice_series"
     SET "nextNumber" = "nextNumber" + 1
     WHERE id = ${counter.id}
     RETURNING "nextNumber"

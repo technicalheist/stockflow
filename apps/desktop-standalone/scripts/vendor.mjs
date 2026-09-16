@@ -67,12 +67,12 @@ function stripPostgresRawQueries(src) {
   text = mustReplace(
     text,
     [
-      "    SELECT id, quantity FROM \"InventoryBalance\"",
+      "    SELECT id, quantity FROM \"sf_inventory_balance\"",
       "    WHERE \"productId\" = ${input.productId} AND \"locationId\" = ${input.locationId}",
       "    FOR UPDATE"
     ].join("\n"),
     [
-      "    SELECT id, quantity FROM \"InventoryBalance\"",
+      "    SELECT id, quantity FROM \"sf_inventory_balance\"",
       "    WHERE \"productId\" = ${input.productId} AND \"locationId\" = ${input.locationId}"
     ].join("\n"),
     "FOR UPDATE lock (inventory.ts)"
