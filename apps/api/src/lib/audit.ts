@@ -26,8 +26,8 @@ export async function writeAudit(input: AuditInput): Promise<void> {
         entityType: input.entityType,
         entityId: input.entityId ?? null,
         entityLabel: input.entityLabel ?? null,
-        before: input.before === undefined ? Prisma.JsonNull : (input.before as Prisma.InputJsonValue),
-        after: input.after === undefined ? Prisma.JsonNull : (input.after as Prisma.InputJsonValue),
+        before: input.before === undefined ? null : (input.before as Prisma.InputJsonValue),
+        after: input.after === undefined ? null : (input.after as Prisma.InputJsonValue),
         correlationId: input.correlationId ?? randomUUID(),
         ip: input.ip ?? null
       }

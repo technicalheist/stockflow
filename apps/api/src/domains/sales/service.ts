@@ -239,7 +239,7 @@ export async function completeSale(input: SaleCreateInput) {
 
       return { sale: created, invoiceNumber: number };
     },
-    { isolationLevel: "Serializable", maxWait: 5000, timeout: 20000 }
+    { maxWait: 5000, timeout: 20000 }
   );
 
   queueFeatureEmail(
@@ -392,7 +392,7 @@ export async function cancelSale(saleId: string, businessId: string, reason: str
 
       return { cancelled: true, saleId: sale.id };
     },
-    { isolationLevel: "Serializable", maxWait: 5000, timeout: 20000 }
+    { maxWait: 5000, timeout: 20000 }
   );
 }
 

@@ -199,7 +199,7 @@ export async function completePurchase(input: PurchaseCreateInput) {
 
       return created;
     },
-    { isolationLevel: "Serializable", maxWait: 5000, timeout: 20000 }
+    { maxWait: 5000, timeout: 20000 }
   );
 
   queueFeatureEmail(
@@ -299,7 +299,7 @@ export async function cancelPurchase(
 
       return { cancelled: true, purchaseId: purchase.id };
     },
-    { isolationLevel: "Serializable", maxWait: 5000, timeout: 20000 }
+    { maxWait: 5000, timeout: 20000 }
   );
 }
 

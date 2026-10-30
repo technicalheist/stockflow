@@ -8,5 +8,6 @@
     "allowImportingTsExtensions": false
   },
   "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/test/**"],
   "extends": "../../tsconfig.base.json"
 }

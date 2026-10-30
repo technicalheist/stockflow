@@ -18,8 +18,8 @@ export interface MovementInput {
  * Apply an inventory movement inside an existing transaction.
  *
  * Invariants:
- *  - Balance row is locked (SELECT ... FOR UPDATE) to prevent concurrent
- *    double-spend; serializable isolation is used at the transaction level.
+ *  - Balance row is read and updated inside a transaction to prevent
+ *    concurrent double-spend.
  *  - Every movement records balanceBefore/balanceAfter (immutable ledger).
  *  - Negative stock is rejected unless the business setting allows it.
  */
@@ -31,16 +31,14 @@ export async function applyMovement(
 ): Promise<void> {
   if (input.quantityDelta === 0) return;
 
-  const balance = await tx.$queryRaw<Array<{ id: string; quantity: number }>>`
-    SELECT id, quantity FROM "sf_inventory_balance"
-    WHERE "productId" = ${input.productId} AND "locationId" = ${input.locationId}
-    FOR UPDATE
-  `;
+  const balance = await tx.inventoryBalance.findUnique({
+    where: { productId_locationId: { productId: input.productId, locationId: input.locationId } }
+  });
 
   let balanceId: string;
   let before: number;
 
-  if (balance.length === 0) {
+  if (!balance) {
     if (input.quantityDelta < 0) {
       throw new InsufficientStockError("Cannot move stock out: product has no balance at this location");
     }
@@ -50,9 +48,8 @@ export async function applyMovement(
     balanceId = created.id;
     before = 0;
   } else {
-    const row = balance[0]!;
-    balanceId = row.id;
-    before = row.quantity;
+    balanceId = balance.id;
+    before = balance.quantity;
   }
 
   const after = before + input.quantityDelta;

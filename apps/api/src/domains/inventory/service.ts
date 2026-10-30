@@ -204,7 +204,7 @@ export async function dispatchTransfer(
 
       return transfer;
     },
-    { isolationLevel: "Serializable", maxWait: 5000, timeout: 20000 }
+    { maxWait: 5000, timeout: 20000 }
   );
 }
 
@@ -256,7 +256,7 @@ export async function receiveTransfer(transferId: string, businessId: string, us
 
       return transfer;
     },
-    { isolationLevel: "Serializable", maxWait: 5000, timeout: 20000 }
+    { maxWait: 5000, timeout: 20000 }
   );
 }
 

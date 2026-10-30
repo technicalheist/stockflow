@@ -2,16 +2,17 @@
 // Conventions:
 //  - Money stored as integer paise (Int fields ending in Paise)
 //  - Quantities stored as integer micro-units (QUANTITY_SCALE = 10000)
-//  - Timestamps UTC (DateTime @db.Timestamptz)
+//  - Timestamps UTC (DateTime)
 //  - Every business-owned row carries businessId; stock is location-scoped
 
 generator client {
   provider = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "mongodb"
+  url      = env("MONGODB_URL")
 }
 
 // ---------------------------------------------------------------------------
@@ -19,7 +20,7 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 model Business {
-  id        String   @id @default(cuid())
+  id        String   @id @map("_id") @default(cuid())
   name      String
   address   String?
   phone     String?
@@ -28,8 +29,8 @@ model Business {
   currency  String   @default("INR")
   timezone  String   @default("Asia/Kolkata")
   logoUrl   String?
-  createdAt DateTime @default(now()) @db.Timestamptz
-  updatedAt DateTime @updatedAt @db.Timestamptz
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   users          User[]
   locations      Location[]
@@ -56,20 +57,20 @@ model Business {
   stockTransfers   StockTransfer[]
   featureFlags     FeatureFlag[]
   emailSettings    EmailNotificationSetting[]
-  @@map("sf_business")
+  @@map("stockflow_sf_business")
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String   @id @map("_id") @default(cuid())
   businessId   String?
   name         String
   email        String   @unique
   passwordHash String
   active       Boolean  @default(true)
   roleId       String?
-  createdAt    DateTime @default(now()) @db.Timestamptz
-  updatedAt    DateTime @updatedAt @db.Timestamptz
-  lastLoginAt  DateTime? @db.Timestamptz
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  lastLoginAt  DateTime?
 
   business   Business?  @relation(fields: [businessId], references: [id])
   role       Role?      @relation(fields: [roleId], references: [id])
@@ -86,57 +87,57 @@ model User {
   salesReturns      SalesReturn[]
   purchaseReturns   PurchaseReturn[]
   notes             Note[]
-  @@map("sf_user")
+  @@map("stockflow_sf_user")
 }
 
 model Role {
-  id          String   @id @default(cuid())
+  id          String   @id @map("_id") @default(cuid())
   name        String
   description String?
   isSystem    Boolean  @default(false)
-  createdAt   DateTime @default(now()) @db.Timestamptz
-  updatedAt   DateTime @updatedAt @db.Timestamptz
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   users       User[]
   permissions RolePermission[]
-  @@map("sf_role")
+  @@map("stockflow_sf_role")
 }
 
 model RolePermission {
-  id         String @id @default(cuid())
+  id         String @id @map("_id") @default(cuid())
   roleId     String
   permission String
 
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id])
 
   @@unique([roleId, permission])
-  @@map("sf_role_permission")
+  @@map("stockflow_sf_role_permission")
 }
 
 model Session {
-  id           String   @id @default(cuid())
+  id           String   @id @map("_id") @default(cuid())
   userId       String
   refreshToken String   @unique
   userAgent    String?
   ip           String?
-  expiresAt    DateTime @db.Timestamptz
-  revokedAt    DateTime? @db.Timestamptz
-  createdAt    DateTime @default(now()) @db.Timestamptz
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  @@map("sf_session")
+  user User @relation(fields: [userId], references: [id])
+  @@map("stockflow_sf_session")
 }
 
 model Location {
-  id        String   @id @default(cuid())
+  id        String   @id @map("_id") @default(cuid())
   businessId String
   name      String
   type      String   @default("store") // store | warehouse
   address   String?
   isDefault Boolean  @default(false)
   active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @db.Timestamptz
-  updatedAt DateTime @updatedAt @db.Timestamptz
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   business             Business             @relation(fields: [businessId], references: [id])
   inventoryBalances    InventoryBalance[]
@@ -148,7 +149,7 @@ model Location {
   stockAdjustments     StockAdjustment[]
 
   @@index([businessId])
-  @@map("sf_location")
+  @@map("stockflow_sf_location")
 }
 
 // ---------------------------------------------------------------------------
@@ -156,74 +157,74 @@ model Location {
 // ---------------------------------------------------------------------------
 
 model Category {
-  id        String   @id @default(cuid())
+  id        String   @id @map("_id") @default(cuid())
   businessId String
   name      String
   parentId  String?
-  createdAt DateTime @default(now()) @db.Timestamptz
-  updatedAt DateTime @updatedAt @db.Timestamptz
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   business Business  @relation(fields: [businessId], references: [id])
-  parent   Category? @relation("CategoryTree", fields: [parentId], references: [id])
+  parent   Category? @relation("CategoryTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   children Category[] @relation("CategoryTree")
   products Product[]
 
   @@unique([businessId, name])
   @@index([businessId])
-  @@map("sf_category")
+  @@map("stockflow_sf_category")
 }
 
 model Brand {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   name       String
-  createdAt  DateTime @default(now()) @db.Timestamptz
-  updatedAt  DateTime @updatedAt @db.Timestamptz
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   business Business  @relation(fields: [businessId], references: [id])
   products Product[]
 
   @@unique([businessId, name])
   @@index([businessId])
-  @@map("sf_brand")
+  @@map("stockflow_sf_brand")
 }
 
 model Unit {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   name       String
   shortName  String
-  createdAt  DateTime @default(now()) @db.Timestamptz
-  updatedAt  DateTime @updatedAt @db.Timestamptz
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   business Business  @relation(fields: [businessId], references: [id])
   products Product[]
 
   @@unique([businessId, name])
   @@index([businessId])
-  @@map("sf_unit")
+  @@map("stockflow_sf_unit")
 }
 
 model TaxRate {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   name       String
   rate       Float // percent, e.g. 18
   type       String   @default("cgst_sgst") // cgst_sgst | igst | none
   isDefault  Boolean  @default(false)
   active     Boolean  @default(true)
-  createdAt  DateTime @default(now()) @db.Timestamptz
-  updatedAt  DateTime @updatedAt @db.Timestamptz
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   business Business  @relation(fields: [businessId], references: [id])
   products Product[]
 
   @@index([businessId])
-  @@map("sf_tax_rate")
+  @@map("stockflow_sf_tax_rate")
 }
 
 model Product {
-  id            String   @id @default(cuid())
+  id            String   @id @map("_id") @default(cuid())
   businessId    String
   name          String
   sku           String
@@ -241,14 +242,14 @@ model Product {
   minimumStock  Int      @default(0) // micro-units
   active        Boolean  @default(true)
   hasImage      Boolean  @default(false)
-  createdAt     DateTime @default(now()) @db.Timestamptz
-  updatedAt     DateTime @updatedAt @db.Timestamptz
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   business          Business            @relation(fields: [businessId], references: [id])
-  category          Category?           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  brand             Brand?              @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  unit              Unit?               @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  taxRate           TaxRate?            @relation(fields: [taxRateId], references: [id], onDelete: Restrict)
+  category          Category?           @relation(fields: [categoryId], references: [id])
+  brand             Brand?              @relation(fields: [brandId], references: [id])
+  unit              Unit?               @relation(fields: [unitId], references: [id])
+  taxRate           TaxRate?            @relation(fields: [taxRateId], references: [id])
   balances          InventoryBalance[]
   movements         InventoryMovement[]
   stockAdjustments  StockAdjustment[]
@@ -263,20 +264,20 @@ model Product {
   @@index([businessId, barcode])
   @@index([businessId, name])
   @@index([businessId, categoryId])
-  @@map("sf_product")
+  @@map("stockflow_sf_product")
 }
 
 model ProductImage {
-  id        String   @id @default(cuid())
+  id        String   @id @map("_id") @default(cuid())
   productId String
   url       String
   sortOrder Int      @default(0)
-  createdAt DateTime @default(now()) @db.Timestamptz
+  createdAt DateTime @default(now())
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
 
   @@index([productId])
-  @@map("sf_product_image")
+  @@map("stockflow_sf_product_image")
 }
 
 // ---------------------------------------------------------------------------
@@ -284,22 +285,22 @@ model ProductImage {
 // ---------------------------------------------------------------------------
 
 model InventoryBalance {
-  id         String @id @default(cuid())
+  id         String @id @map("_id") @default(cuid())
   productId  String
   locationId String
   quantity   Int    @default(0) // micro-units
-  updatedAt  DateTime @updatedAt @db.Timestamptz
+  updatedAt  DateTime @updatedAt
 
   product  Product  @relation(fields: [productId], references: [id])
   location Location @relation(fields: [locationId], references: [id])
 
   @@unique([productId, locationId])
   @@index([locationId])
-  @@map("sf_inventory_balance")
+  @@map("stockflow_sf_inventory_balance")
 }
 
 model InventoryMovement {
-  id              String   @id @default(cuid())
+  id              String   @id @map("_id") @default(cuid())
   productId       String
   locationId      String
   type            String // opening_stock | purchase | sale | ... (MOVEMENT_TYPES)
@@ -312,7 +313,7 @@ model InventoryMovement {
   referenceNumber String?
   reason          String?
   userId          String?
-  createdAt       DateTime @default(now()) @db.Timestamptz
+  createdAt       DateTime @default(now())
 
   product  Product  @relation(fields: [productId], references: [id])
   location Location @relation(fields: [locationId], references: [id])
@@ -321,11 +322,11 @@ model InventoryMovement {
   @@index([productId, locationId])
   @@index([referenceType, referenceId])
   @@index([createdAt])
-  @@map("sf_inventory_movement")
+  @@map("stockflow_sf_inventory_movement")
 }
 
 model StockAdjustment {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   productId  String
   locationId String
@@ -334,7 +335,7 @@ model StockAdjustment {
   quantity   Int // micro-units
   reason     String
   userId     String?
-  createdAt  DateTime @default(now()) @db.Timestamptz
+  createdAt  DateTime @default(now())
 
   business  Business  @relation(fields: [businessId], references: [id])
   product   Product   @relation(fields: [productId], references: [id])
@@ -342,20 +343,20 @@ model StockAdjustment {
   user      User?     @relation(fields: [userId], references: [id])
 
   @@index([businessId, createdAt])
-  @@map("sf_stock_adjustment")
+  @@map("stockflow_sf_stock_adjustment")
 }
 
 model StockTransfer {
-  id            String   @id @default(cuid())
+  id            String   @id @map("_id") @default(cuid())
   businessId    String
   fromLocationId String
   toLocationId  String
   status        String   @default("draft") // draft | dispatched | received | cancelled
   note          String?
   userId        String?
-  createdAt     DateTime @default(now()) @db.Timestamptz
-  completedAt   DateTime? @db.Timestamptz
-  cancelledAt   DateTime? @db.Timestamptz
+  createdAt     DateTime @default(now())
+  completedAt   DateTime?
+  cancelledAt   DateTime?
 
   business     Business            @relation(fields: [businessId], references: [id])
   fromLocation Location            @relation("TransferFrom", fields: [fromLocationId], references: [id])
@@ -364,21 +365,21 @@ model StockTransfer {
   lines        StockTransferLine[]
 
   @@index([businessId, status])
-  @@map("sf_stock_transfer")
+  @@map("stockflow_sf_stock_transfer")
 }
 
 model StockTransferLine {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   transferId String
   productId  String
   quantity   Int // micro-units
   receivedQuantity Int @default(0)
 
-  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  transfer StockTransfer @relation(fields: [transferId], references: [id])
   product  Product       @relation(fields: [productId], references: [id])
 
   @@unique([transferId, productId])
-  @@map("sf_stock_transfer_line")
+  @@map("stockflow_sf_stock_transfer_line")
 }
 
 // ---------------------------------------------------------------------------
@@ -386,7 +387,7 @@ model StockTransferLine {
 // ---------------------------------------------------------------------------
 
 model Customer {
-  id            String   @id @default(cuid())
+  id            String   @id @map("_id") @default(cuid())
   businessId    String
   name          String
   code          String?
@@ -398,8 +399,8 @@ model Customer {
   creditLimit   Int      @default(0) // paise
   openingBalance Int     @default(0) // paise, signed
   active        Boolean  @default(true)
-  createdAt     DateTime @default(now()) @db.Timestamptz
-  updatedAt     DateTime @updatedAt @db.Timestamptz
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   business    Business             @relation(fields: [businessId], references: [id])
   ledger      CustomerLedgerEntry[]
@@ -409,11 +410,11 @@ model Customer {
 
   @@index([businessId, name])
   @@index([businessId, mobile])
-  @@map("sf_customer")
+  @@map("stockflow_sf_customer")
 }
 
 model CustomerLedgerEntry {
-  id           String   @id @default(cuid())
+  id           String   @id @map("_id") @default(cuid())
   customerId   String
   type         String // sale | payment_in | credit_note | opening_balance
   amountPaise  Int // signed
@@ -422,16 +423,16 @@ model CustomerLedgerEntry {
   referenceId  String?
   referenceNumber String?
   note         String?
-  createdAt    DateTime @default(now()) @db.Timestamptz
+  createdAt    DateTime @default(now())
 
   customer Customer @relation(fields: [customerId], references: [id])
 
   @@index([customerId, createdAt])
-  @@map("sf_customer_ledger_entry")
+  @@map("stockflow_sf_customer_ledger_entry")
 }
 
 model Supplier {
-  id            String   @id @default(cuid())
+  id            String   @id @map("_id") @default(cuid())
   businessId    String
   name          String
   code          String?
@@ -442,8 +443,8 @@ model Supplier {
   gstin         String?
   openingBalance Int     @default(0) // paise, signed
   active        Boolean  @default(true)
-  createdAt     DateTime @default(now()) @db.Timestamptz
-  updatedAt     DateTime @updatedAt @db.Timestamptz
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   business    Business             @relation(fields: [businessId], references: [id])
   ledger      SupplierLedgerEntry[]
@@ -453,11 +454,11 @@ model Supplier {
 
   @@index([businessId, name])
   @@index([businessId, mobile])
-  @@map("sf_supplier")
+  @@map("stockflow_sf_supplier")
 }
 
 model SupplierLedgerEntry {
-  id           String   @id @default(cuid())
+  id           String   @id @map("_id") @default(cuid())
   supplierId   String
   type         String // purchase | payment_out | debit_note | opening_balance
   amountPaise  Int // signed
@@ -466,12 +467,12 @@ model SupplierLedgerEntry {
   referenceId  String?
   referenceNumber String?
   note         String?
-  createdAt    DateTime @default(now()) @db.Timestamptz
+  createdAt    DateTime @default(now())
 
   supplier Supplier @relation(fields: [supplierId], references: [id])
 
   @@index([supplierId, createdAt])
-  @@map("sf_supplier_ledger_entry")
+  @@map("stockflow_sf_supplier_ledger_entry")
 }
 
 // ---------------------------------------------------------------------------
@@ -479,7 +480,7 @@ model SupplierLedgerEntry {
 // ---------------------------------------------------------------------------
 
 model Sale {
-  id             String   @id @default(cuid())
+  id             String   @id @map("_id") @default(cuid())
   businessId     String
   locationId     String
   customerId     String?
@@ -493,11 +494,11 @@ model Sale {
   notes          String?
   idempotencyKey String?  @unique
   cancelledReason String?
-  cancelledAt    DateTime? @db.Timestamptz
-  completedAt    DateTime? @db.Timestamptz
+  cancelledAt    DateTime?
+  completedAt    DateTime?
   createdById    String?
-  createdAt      DateTime @default(now()) @db.Timestamptz
-  updatedAt      DateTime @updatedAt @db.Timestamptz
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   business  Business    @relation(fields: [businessId], references: [id])
   location  Location    @relation(fields: [locationId], references: [id])
@@ -512,11 +513,11 @@ model Sale {
   @@index([businessId, createdAt])
   @@index([customerId])
   @@index([status])
-  @@map("sf_sale")
+  @@map("stockflow_sf_sale")
 }
 
 model SaleLine {
-  id              String   @id @default(cuid())
+  id              String   @id @map("_id") @default(cuid())
   saleId          String
   productId       String
   quantity        Int // micro-units
@@ -527,35 +528,35 @@ model SaleLine {
   lineTotalPaise  Int      @default(0)
   returnedQuantity Int     @default(0)
 
-  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  sale    Sale    @relation(fields: [saleId], references: [id])
   product Product @relation(fields: [productId], references: [id])
   returnLines SalesReturnLine[]
 
   @@index([saleId])
   @@index([productId])
-  @@map("sf_sale_line")
+  @@map("stockflow_sf_sale_line")
 }
 
 model Invoice {
-  id          String   @id @default(cuid())
+  id          String   @id @map("_id") @default(cuid())
   businessId  String
   saleId      String   @unique
   number      String   @unique
   seriesId    String?
   status      String   @default("active") // active | cancelled
-  issuedAt    DateTime @default(now()) @db.Timestamptz
-  cancelledAt DateTime? @db.Timestamptz
+  issuedAt    DateTime @default(now())
+  cancelledAt DateTime?
 
   business Business @relation(fields: [businessId], references: [id])
-  sale     Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [saleId], references: [id])
   series   InvoiceSeries? @relation(fields: [seriesId], references: [id])
 
   @@index([businessId, issuedAt])
-  @@map("sf_invoice")
+  @@map("stockflow_sf_invoice")
 }
 
 model Payment {
-  id           String   @id @default(cuid())
+  id           String   @id @map("_id") @default(cuid())
   businessId   String
   saleId       String?
   customerId   String?
@@ -563,9 +564,9 @@ model Payment {
   amountPaise  Int
   status       String   @default("recorded") // recorded | allocated | partially_allocated
   reference    String?
-  receivedAt   DateTime @default(now()) @db.Timestamptz
+  receivedAt   DateTime @default(now())
   userId       String?
-  createdAt    DateTime @default(now()) @db.Timestamptz
+  createdAt    DateTime @default(now())
 
   business Business  @relation(fields: [businessId], references: [id])
   sale     Sale?     @relation(fields: [saleId], references: [id])
@@ -575,20 +576,20 @@ model Payment {
 
   @@index([businessId, receivedAt])
   @@index([customerId])
-  @@map("sf_payment")
+  @@map("stockflow_sf_payment")
 }
 
 model PaymentAllocation {
-  id        String  @id @default(cuid())
+  id        String  @id @map("_id") @default(cuid())
   paymentId String
   saleId    String
   amountPaise Int
 
-  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id])
   sale    Sale    @relation(fields: [saleId], references: [id])
 
   @@unique([paymentId, saleId])
-  @@map("sf_payment_allocation")
+  @@map("stockflow_sf_payment_allocation")
 }
 
 // ---------------------------------------------------------------------------
@@ -596,7 +597,7 @@ model PaymentAllocation {
 // ---------------------------------------------------------------------------
 
 model Purchase {
-  id                String   @id @default(cuid())
+  id                String   @id @map("_id") @default(cuid())
   businessId        String
   locationId        String
   supplierId        String
@@ -611,11 +612,11 @@ model Purchase {
   notes             String?
   idempotencyKey    String?  @unique
   cancelledReason   String?
-  cancelledAt       DateTime? @db.Timestamptz
-  completedAt       DateTime? @db.Timestamptz
+  cancelledAt       DateTime?
+  completedAt       DateTime?
   createdById       String?
-  createdAt         DateTime @default(now()) @db.Timestamptz
-  updatedAt         DateTime @updatedAt @db.Timestamptz
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   business   Business           @relation(fields: [businessId], references: [id])
   location   Location           @relation(fields: [locationId], references: [id])
@@ -628,11 +629,11 @@ model Purchase {
   @@index([businessId, createdAt])
   @@index([supplierId])
   @@index([status])
-  @@map("sf_purchase")
+  @@map("stockflow_sf_purchase")
 }
 
 model PurchaseLine {
-  id              String   @id @default(cuid())
+  id              String   @id @map("_id") @default(cuid())
   purchaseId      String
   productId       String
   quantity        Int // micro-units
@@ -643,26 +644,26 @@ model PurchaseLine {
   lineTotalPaise  Int      @default(0)
   returnedQuantity Int     @default(0)
 
-  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  purchase Purchase @relation(fields: [purchaseId], references: [id])
   product  Product  @relation(fields: [productId], references: [id])
   returnLines PurchaseReturnLine[]
 
   @@index([purchaseId])
   @@index([productId])
-  @@map("sf_purchase_line")
+  @@map("stockflow_sf_purchase_line")
 }
 
 model PurchasePayment {
-  id           String   @id @default(cuid())
+  id           String   @id @map("_id") @default(cuid())
   businessId   String
   purchaseId   String
   supplierId   String
   method       String
   amountPaise  Int
   reference    String?
-  paidAt       DateTime @default(now()) @db.Timestamptz
+  paidAt       DateTime @default(now())
   userId       String?
-  createdAt    DateTime @default(now()) @db.Timestamptz
+  createdAt    DateTime @default(now())
 
   business Business @relation(fields: [businessId], references: [id])
   purchase Purchase @relation(fields: [purchaseId], references: [id])
@@ -671,7 +672,7 @@ model PurchasePayment {
 
   @@index([businessId, paidAt])
   @@index([purchaseId])
-  @@map("sf_purchase_payment")
+  @@map("stockflow_sf_purchase_payment")
 }
 
 // ---------------------------------------------------------------------------
@@ -679,7 +680,7 @@ model PurchasePayment {
 // ---------------------------------------------------------------------------
 
 model SalesReturn {
-  id          String   @id @default(cuid())
+  id          String   @id @map("_id") @default(cuid())
   businessId  String
   saleId      String
   invoiceId   String?
@@ -689,7 +690,7 @@ model SalesReturn {
   refundAmountPaise Int @default(0)
   status      String   @default("completed")
   userId      String?
-  createdAt   DateTime @default(now()) @db.Timestamptz
+  createdAt   DateTime @default(now())
 
   business Business          @relation(fields: [businessId], references: [id])
   sale     Sale              @relation(fields: [saleId], references: [id])
@@ -699,27 +700,27 @@ model SalesReturn {
 
   @@index([businessId, createdAt])
   @@index([saleId])
-  @@map("sf_sales_return")
+  @@map("stockflow_sf_sales_return")
 }
 
 model SalesReturnLine {
-  id          String @id @default(cuid())
+  id          String @id @map("_id") @default(cuid())
   returnId    String
   saleLineId  String
   productId   String
   quantity    Int // micro-units
   refundPaise Int
 
-  return   SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  return   SalesReturn @relation(fields: [returnId], references: [id])
   saleLine SaleLine    @relation(fields: [saleLineId], references: [id])
   product  Product     @relation(fields: [productId], references: [id])
 
   @@unique([returnId, saleLineId])
-  @@map("sf_sales_return_line")
+  @@map("stockflow_sf_sales_return_line")
 }
 
 model PurchaseReturn {
-  id           String   @id @default(cuid())
+  id           String   @id @map("_id") @default(cuid())
   businessId   String
   purchaseId   String
   supplierId   String
@@ -728,7 +729,7 @@ model PurchaseReturn {
   creditAmountPaise Int  @default(0)
   status       String   @default("completed")
   userId       String?
-  createdAt    DateTime @default(now()) @db.Timestamptz
+  createdAt    DateTime @default(now())
 
   business Business              @relation(fields: [businessId], references: [id])
   purchase Purchase              @relation(fields: [purchaseId], references: [id])
@@ -738,23 +739,23 @@ model PurchaseReturn {
 
   @@index([businessId, createdAt])
   @@index([purchaseId])
-  @@map("sf_purchase_return")
+  @@map("stockflow_sf_purchase_return")
 }
 
 model PurchaseReturnLine {
-  id           String @id @default(cuid())
+  id           String @id @map("_id") @default(cuid())
   returnId     String
   purchaseLineId String
   productId    String
   quantity     Int // micro-units
   creditPaise  Int
 
-  return        PurchaseReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  return        PurchaseReturn @relation(fields: [returnId], references: [id])
   purchaseLine  PurchaseLine   @relation(fields: [purchaseLineId], references: [id])
   product       Product        @relation(fields: [productId], references: [id])
 
   @@unique([returnId, purchaseLineId])
-  @@map("sf_purchase_return_line")
+  @@map("stockflow_sf_purchase_return_line")
 }
 
 // ---------------------------------------------------------------------------
@@ -762,7 +763,7 @@ model PurchaseReturnLine {
 // ---------------------------------------------------------------------------
 
 model BusinessSettings {
-  id                   String  @id @default(cuid())
+  id                   String  @id @map("_id") @default(cuid())
   businessId           String  @unique
   invoicePrefix        String  @default("INV")
   invoiceFooter        String?
@@ -771,14 +772,14 @@ model BusinessSettings {
   allowNegativeStock   Boolean @default(false)
   taxInclusivePricing  Boolean @default(true)
   defaultPaymentMethods String @default("[\"cash\",\"card\",\"upi\"]")
-  updatedAt            DateTime @updatedAt @db.Timestamptz
+  updatedAt            DateTime @updatedAt
 
   business Business @relation(fields: [businessId], references: [id])
-  @@map("sf_business_settings")
+  @@map("stockflow_sf_business_settings")
 }
 
 model InvoiceSeries {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   locationId String?
   name       String
@@ -786,17 +787,17 @@ model InvoiceSeries {
   nextNumber Int      @default(1)
   padding    Int      @default(5)
   active     Boolean  @default(true)
-  createdAt  DateTime @default(now()) @db.Timestamptz
+  createdAt  DateTime @default(now())
 
   business Business @relation(fields: [businessId], references: [id])
   invoices Invoice[]
 
   @@unique([businessId, name])
-  @@map("sf_invoice_series")
+  @@map("stockflow_sf_invoice_series")
 }
 
 model Notification {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   userId     String?
   type       String
@@ -805,19 +806,19 @@ model Notification {
   message    String?
   entityType String?
   entityId   String?
-  readAt     DateTime? @db.Timestamptz
-  createdAt  DateTime @default(now()) @db.Timestamptz
+  readAt     DateTime?
+  createdAt  DateTime @default(now())
 
   business Business? @relation(fields: [businessId], references: [id])
   user     User?     @relation(fields: [userId], references: [id])
 
   @@index([businessId, readAt])
   @@index([userId, readAt])
-  @@map("sf_notification")
+  @@map("stockflow_sf_notification")
 }
 
 model AuditEvent {
-  id           String   @id @default(cuid())
+  id           String   @id @map("_id") @default(cuid())
   businessId   String?
   userId       String?
   action       String
@@ -828,7 +829,7 @@ model AuditEvent {
   after        Json?
   correlationId String?
   ip           String?
-  createdAt    DateTime @default(now()) @db.Timestamptz
+  createdAt    DateTime @default(now())
 
   business Business? @relation(fields: [businessId], references: [id])
   user     User?     @relation(fields: [userId], references: [id])
@@ -836,72 +837,72 @@ model AuditEvent {
   @@index([businessId, createdAt])
   @@index([entityType, entityId])
   @@index([userId])
-  @@map("sf_audit_event")
+  @@map("stockflow_sf_audit_event")
 }
 
 model FileAsset {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   url        String
   mimeType   String
   size       Int
-  createdAt  DateTime @default(now()) @db.Timestamptz
+  createdAt  DateTime @default(now())
 
   business Business @relation(fields: [businessId], references: [id])
-  @@map("sf_file_asset")
+  @@map("stockflow_sf_file_asset")
 }
 // ---------------------------------------------------------------------------
 // Platform features
 // ---------------------------------------------------------------------------
 
 model SystemSetting {
-  id        String   @id @default(cuid())
+  id        String   @id @map("_id") @default(cuid())
   key       String   @unique
   value     String
-  updatedAt DateTime @updatedAt @db.Timestamptz
-  @@map("sf_system_setting")
+  updatedAt DateTime @updatedAt
+  @@map("stockflow_sf_system_setting")
 }
 
 model FeatureFlag {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   key        String
   enabled    Boolean  @default(true)
-  updatedAt  DateTime @updatedAt @db.Timestamptz
+  updatedAt  DateTime @updatedAt
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, key])
-  @@map("sf_feature_flag")
+  @@map("stockflow_sf_feature_flag")
 }
 
 model EmailNotificationSetting {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   businessId String
   feature    String
   enabled    Boolean  @default(false)
   email      String?
-  updatedAt  DateTime @updatedAt @db.Timestamptz
+  updatedAt  DateTime @updatedAt
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, feature])
-  @@map("sf_email_notification_setting")
+  @@map("stockflow_sf_email_notification_setting")
 }
 
 model Note {
-  id         String   @id @default(cuid())
+  id         String   @id @map("_id") @default(cuid())
   userId     String
   businessId String?
   title      String
   content    String
   pinned     Boolean  @default(false)
-  createdAt  DateTime @default(now()) @db.Timestamptz
-  updatedAt  DateTime @updatedAt @db.Timestamptz
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
 
   @@index([userId])
   @@index([businessId])
-  @@map("sf_note")
+  @@map("stockflow_sf_note")
 }

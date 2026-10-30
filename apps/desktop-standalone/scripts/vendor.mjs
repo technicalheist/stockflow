@@ -27,10 +27,10 @@ function mustReplace(text, oldStr, newStr, label) {
 function transformSchema(src) {
   let text = readFileSync(src, "utf8");
 
-  text = mustReplace(text, 'provider = "postgresql"', 'provider = "sqlite"', "postgresql provider");
-  text = mustReplace(
-    text,
-    'generator client {\n  provider = "prisma-client-js"\n}',
+  text = mustReplace(text, 'provider = "mongodb"', 'provider = "sqlite"', "mongodb provider");
+  text = mustReplace(text, 'url      = env("MONGODB_URL")', 'url      = env("DATABASE_URL")', "mongodb url");
+  text = text.replace(
+    /generator client \{[\s\S]*?\n\}/,
     [
       'generator client {',
       '  provider = "prisma-client-js"',
@@ -38,9 +38,9 @@ function transformSchema(src) {
       '  moduleFormat = "cjs"',
       '  binaryTargets = ["native", "windows", "darwin", "darwin-arm64", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]',
       "}"
-    ].join("\n"),
-    "generator block"
+    ].join("\n")
   );
+  text = text.replaceAll(' @map("_id")', "");
   text = text.replaceAll(" @db.Timestamptz", "");
 
   // Multi-business standalone app: invoices must be unique per business, not
@@ -63,21 +63,9 @@ function transformSchema(src) {
 }
 
 function stripPostgresRawQueries(src) {
-  let text = readFileSync(src, "utf8");
-  text = mustReplace(
-    text,
-    [
-      "    SELECT id, quantity FROM \"sf_inventory_balance\"",
-      "    WHERE \"productId\" = ${input.productId} AND \"locationId\" = ${input.locationId}",
-      "    FOR UPDATE"
-    ].join("\n"),
-    [
-      "    SELECT id, quantity FROM \"sf_inventory_balance\"",
-      "    WHERE \"productId\" = ${input.productId} AND \"locationId\" = ${input.locationId}"
-    ].join("\n"),
-    "FOR UPDATE lock (inventory.ts)"
-  );
-  return text;
+  // The cloud API moved to MongoDB; there are no Postgres raw queries left to
+  // strip for the SQLite desktop build.
+  return readFileSync(src, "utf8");
 }
 
 function pointPrismaAtGeneratedClient(src) {
@@ -266,6 +254,12 @@ function swapArgon2ForScrypt(src) {
   return text;
 }
 
+function patchHealthCheck(src) {
+  let text = readFileSync(src, "utf8");
+  text = text.replaceAll("await prisma.$runCommandRaw({ ping: 1 });", "await prisma.$queryRaw`SELECT 1`;");
+  return text;
+}
+
 function patchEmailFeatureKeys(outShared) {
   // Standalone app is offline — email notifications are disabled entirely.
   const jsPath = path.join(outShared, "constants.js");
@@ -318,6 +312,7 @@ writeFileSync(path.join(outApi, "index.ts"), stripAutoListen(path.join(outApi, "
 writeFileSync(path.join(outApi, "lib/auth.ts"), swapArgon2ForScrypt(path.join(outApi, "lib/auth.ts")));
 writeFileSync(path.join(outApi, "lib/auth.ts"), wrapJwtErrors(path.join(outApi, "lib/auth.ts")));
 writeFileSync(path.join(outApi, "lib/inventory.ts"), stripPostgresRawQueries(path.join(outApi, "lib/inventory.ts")));
+writeFileSync(path.join(outApi, "app.ts"), patchHealthCheck(path.join(outApi, "app.ts")));
 writeFileSync(path.join(outApi, "package.json"), JSON.stringify({ type: "module" }, null, 2) + "\n");
 stripPostgresOnlyFilters(outApi);
 stripPointlessConstAssertions(outApi);

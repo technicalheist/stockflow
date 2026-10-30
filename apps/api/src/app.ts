@@ -57,7 +57,7 @@ export function createApp(): express.Express {
   // Health checks
   app.get("/health", async (_req, res) => {
     try {
-      await prisma.$queryRaw`SELECT 1`;
+      await prisma.$runCommandRaw({ ping: 1 });
       res.json({ status: "ok", db: "up", uptime: process.uptime() });
     } catch {
       res.status(503).json({ status: "degraded", db: "down" });
@@ -65,7 +65,7 @@ export function createApp(): express.Express {
   });
   app.get("/api/health", async (_req, res) => {
     try {
-      await prisma.$queryRaw`SELECT 1`;
+      await prisma.$runCommandRaw({ ping: 1 });
       res.json({ status: "ok", db: "up" });
     } catch {
       res.status(503).json({ status: "degraded", db: "down" });

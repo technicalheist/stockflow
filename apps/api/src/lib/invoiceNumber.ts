@@ -11,8 +11,8 @@ function formatNumber(prefix: string, n: number, padding: number): string {
 
 /**
  * Atomic invoice number generation inside a transaction.
- * Uses a single UPDATE ... RETURNING so concurrent billing operations
- * can never observe or produce the same number.
+ * Uses an atomic counter increment so concurrent billing operations can never
+ * observe or produce the same number.
  */
 export async function nextInvoiceNumber(
   tx: Prisma.TransactionClient,
@@ -22,24 +22,23 @@ export async function nextInvoiceNumber(
 ): Promise<InvoiceNumberResult> {
   const basePrefix = (prefix || "INV").toUpperCase();
 
-  const existing = await tx.invoiceSeries.findFirst({
+  const series = await tx.invoiceSeries.findMany({
     where: {
       businessId,
       active: true,
       OR: [{ locationId: locationId ?? null }, { locationId: null }]
-    },
-    orderBy: { locationId: { sort: "desc", nulls: "last" } }
+    }
   });
+  const existing =
+    series.find((s) => s.locationId === (locationId ?? null)) ?? series[0];
   const padding = existing?.padding ?? 5;
 
   if (existing) {
-    const rows = await tx.$queryRaw<Array<{ nextNumber: number }>>`
-      UPDATE "sf_invoice_series"
-      SET "nextNumber" = "nextNumber" + 1
-      WHERE id = ${existing.id}
-      RETURNING "nextNumber"
-    `;
-    const nextNumber = rows[0]!.nextNumber;
+    const updated = await tx.invoiceSeries.update({
+      where: { id: existing.id },
+      data: { nextNumber: { increment: 1 } }
+    });
+    const nextNumber = updated.nextNumber;
     return { number: formatNumber(basePrefix, nextNumber - 1, padding), seriesId: existing.id };
   }
 
@@ -59,12 +58,10 @@ export async function nextInvoiceNumber(
     update: {}
   });
 
-  const rows = await tx.$queryRaw<Array<{ nextNumber: number }>>`
-    UPDATE "sf_invoice_series"
-    SET "nextNumber" = "nextNumber" + 1
-    WHERE id = ${counter.id}
-    RETURNING "nextNumber"
-  `;
-  const nextNumber = rows[0]!.nextNumber;
+  const updated = await tx.invoiceSeries.update({
+    where: { id: counter.id },
+    data: { nextNumber: { increment: 1 } }
+  });
+  const nextNumber = updated.nextNumber;
   return { number: formatNumber(basePrefix, nextNumber - 1, padding), seriesId: counter.id };
 }
