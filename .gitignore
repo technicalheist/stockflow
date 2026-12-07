@@ -49,3 +49,9 @@ apps/desktop-standalone/dist/
 apps/desktop-standalone/*.tsbuildinfo
 # Playwright MCP artifacts
 .playwright-mcp/
+
+# Android app (apps/stockflow-android-app)
+.gradle/
+.kotlin/
+apps/stockflow-android-app/local.properties
+apps/stockflow-android-app/app/build/
